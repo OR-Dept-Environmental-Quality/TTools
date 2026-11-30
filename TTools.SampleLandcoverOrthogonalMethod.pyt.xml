@@ -31,7 +31,7 @@
                     checked.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
-            <param name="transsample_count" displayname="Samples per Transect" type="Required" direction="Input"
+            <param name="transsample_count" displayname="Number of Samples per Transect" type="Required" direction="Input"
                    datatype="Long" expression="transsample_count">
                 <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;DIV&gt;&lt;P&gt;&lt;SPAN STYLE="font-size:16pt"&gt;&lt;SPAN&gt;Number
                     of samples per transect. The number does not include the sample at the stream node.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
