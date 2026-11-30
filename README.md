@@ -4,14 +4,18 @@ Current Version: TTools 9.3
 
 ## About
 
-TTools is a collection of python scripts used in conjunction with ESRI ArcGIS Pro 3.x to sample and assemble 
+TTools is a collection of python methods used in conjunction with ESRI ArcGIS Pro 3.3+ to sample and assemble 
 stream channel and land cover geospatial data for input into the [Heat Source][1] model, Washington Department 
 of Ecology's [Shade][2] model, or the shade input file for [CE-QUAL-W2][3].
 
+TTools enables users to segment stream centerlines into point features, measure channel width, compute stream 
+elevation and gradients, compute maximum topographic shade angles, and extract landcover metrics either using 
+radial (star) or orthogonal sampling methods.
+
 Requires
-ESRI ArcGIS Pro w/ Spatial Analyst extension
-Python 3.11+
-Numpy 1.26+
+ESRI ArcGIS Pro 3.3+ w/ Spatial Analyst extension
+Python 3.11 to 3.13
+Numpy 1.24+
 
 Previous TTools extensions for ESRI ArcView 3, ArcGIS 9 - 10.8 can be found here: http://www.oregon.gov/deq/wq/tmdls/Pages/TMDLs-Tools.aspx
 
