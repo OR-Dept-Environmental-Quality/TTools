@@ -27,24 +27,22 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
 
     nodeDict = read_fc(nodes_fc)
 
-    if overwrite_data:
-        for nodeID in nodeDict:
-            for field in addFields:
-                nodeDict[nodeID].pop(field, None)
-
-    # Check to see if the 1st field exists if yes add it.
-    check_field = addFields[0]
-    first_node = next(iter(nodeDict.values()))
-
-    if not overwrite_data and check_field in first_node:
+    if not overwrite_data
         # if the data is null or zero (0 = default for shapefile),
         # it is retrieved and will be overwritten.
         filtered = {}
         for nodeID in nodeDict:
-            val = nodeDict[nodeID].get(check_field)
-            if val is None or val == 0 or val < -9998:
-                filtered[nodeID] = nodeDict[nodeID]
+            for field in addFields:
+                val = nodeDict[nodeID].get(field)
+                if val is None or val == 0 or val < -9998 or np.isnan(val):
+                    filtered[nodeID] = nodeDict[nodeID]
+                    break
         nodeDict = filtered
+
+    # Remove existing topo values for nodes being updated
+    for nodeID in nodeDict:
+        for field in addFields:
+            nodeDict[nodeID].pop(field, None)
 
     if len(nodeDict) == 0:
         raise ValueError("The fields checked in the input point feature class " +
