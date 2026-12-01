@@ -27,7 +27,7 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
 
     nodeDict = read_fc(nodes_fc)
 
-    if not overwrite_data
+    if not overwrite_data:
         # if the data is null or zero (0 = default for shapefile),
         # it is retrieved and will be overwritten.
         filtered = {}
