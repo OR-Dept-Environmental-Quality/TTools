@@ -21,6 +21,7 @@ Open source methods require install of the following packages and their dependen
  - geopandas => 1.1.3, < 1.2
  - numpy >= 1.24.3
  - pandas >= 2.0.2
+ - pyogrio >= 0.10.0
  - pyproj >= 3.7.2
  - rasterio >= 1.4.3, < 1.5
  - shapely >= 2.1.2
