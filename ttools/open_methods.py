@@ -11,6 +11,7 @@ from math import radians, sin, cos
 import numpy as np
 import geopandas as gpd
 import pandas as pd
+import pyogrio
 import rasterio
 import rasterio.windows
 from shapely.geometry import Point, LineString
@@ -139,11 +140,15 @@ def get_field_info_open(path, field_name):
         field_name (str): Name of the field.
 
     Returns:
-        str: The numpy/pandas dtype of the field.
+        str: The numpy dtype of the field.
     """
-    gdf = read_fc_open(path)
-    if field_name in gdf.columns:
-        return str(gdf[field_name].dtype)
+
+    file_path, layer_name = _get_fc_path(path)
+    info = pyogrio.read_info(file_path, layer=layer_name)
+    fields = info["fields"].tolist()
+
+    if field_name in fields:
+        return str(info["dtype"][fields.index(field_name)])
     raise ValueError(f"Field '{field_name}' not found in {path}")
 
 
