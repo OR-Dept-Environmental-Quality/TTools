@@ -10,7 +10,7 @@ from collections import defaultdict
 import numpy as np
 
 from ttools.utils import (from_meters_con, from_z_units_to_meters_con, message)
-from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal, to_meters_con,
+from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal, get_field_info, to_meters_con,
                                 get_raster_info, raster_to_array, fc_exists, delete_fc)
 
 
@@ -51,7 +51,7 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     return nodeDict
 
 
-def update_topo_fc(topo_list, topo_fc, nodes_to_update, overwrite_data, proj):
+def update_topo_fc(topo_list, topo_fc, nodes_to_update, overwrite_data, proj, field_types=None):
     """Creates/updates the output topo point feature
     class using the data from the topo list"""
 
@@ -60,7 +60,7 @@ def update_topo_fc(topo_list, topo_fc, nodes_to_update, overwrite_data, proj):
                         "ELE_CHANGE", "TOPODIS", "SEARCHDIS", "NA_SAMPLES"]
 
     update_sample_fc(topo_list, topo_fc, fields_to_update,
-                     nodes_to_update, overwrite_data, proj)
+                     nodes_to_update, overwrite_data, proj, field_types=field_types)
 
 
 def build_search_array(searchDistance_min, searchDistance_max, cellsize, use_skippy):
@@ -698,8 +698,9 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
 
         # Write the topo feature class
         if all_topo_list:
+            field_types = {"STREAM_ID": get_field_info(nodes_fc, "STREAM_ID")}
             update_topo_fc(all_topo_list, topo_fc, all_nodes_updated,
-                           overwrite_data, proj)
+                           overwrite_data, proj, field_types=field_types)
 
         endTime = time.time()
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10

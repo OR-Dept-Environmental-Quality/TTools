@@ -11,7 +11,7 @@ from operator import itemgetter
 import numpy as np
 
 from ttools.utils import from_meters_con, message
-from ttools.geo_package import (write_fc, get_crs, crs_equal, to_meters_con, sample_raster_at_point,
+from ttools.geo_package import (write_fc, get_crs, crs_equal, get_field_info, to_meters_con, sample_raster_at_point,
                                 fc_exists, read_streamline_features, position_along_line, transform_to_latlong)
 
 
@@ -128,7 +128,8 @@ def create_nodes_fc(nodeList, nodes_fc, streamline_fc, sid_field, proj):
         nodeDict[nodeID]["LONGITUDE"] = lons[i]
         nodeDict[nodeID]["LATITUDE"] = lats[i]
 
-    write_fc(nodeDict, nodes_fc, addFields, proj)
+    field_types = {"STREAM_ID": get_field_info(streamline_fc, sid_field)}
+    write_fc(nodeDict, nodes_fc, addFields, proj, field_types)
 
 
 def check_stream_direction(stream, z_raster, streamID):

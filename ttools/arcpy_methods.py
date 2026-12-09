@@ -8,6 +8,18 @@ from math import ceil
 import numpy as np
 import arcpy
 
+
+# Dictionary of field types. The fields that are not in this dictionary default to "DOUBLE" or
+# whatever is passed by the field_types argument.
+FIELD_TYPES = {"NODE_ID": "LONG",
+               "STREAM_ID": "TEXT",
+               "SAMPLE_ID": "LONG",
+               "TRANSECT": "SHORT",
+               "SAMPLE": "SHORT",
+               "NA_SAMPLES": "LONG",
+               "KEY": "TEXT",
+               "LC": "TEXT"}
+
 # ---------------------------------------------------------------------------
 # CRS, field info, conversion factors
 # ---------------------------------------------------------------------------
@@ -75,7 +87,7 @@ def delete_fc_arcpy(path):
     arcpy.Delete_management(path)
 
 
-def read_fc_arcpy(nodes_fc, addFields=None):
+def read_fc_arcpy(nodes_fc, fields=None):
     """Reads the input point feature class and returns a dictionary
     with NODE_ID used as the dictionary key.
 
@@ -84,7 +96,7 @@ def read_fc_arcpy(nodes_fc, addFields=None):
 
     Parameters:
         nodes_fc (str): Path to the feature class.
-        addFields (list of str, optional): Subset of attribute fields to read.
+        fields (list of str, optional): Subset of attribute fields to read.
             If None all attribute fields are read (except NODE_ID which
             becomes the key). Geometry coordinates (POINT_X, POINT_Y) are
             always included.
@@ -98,8 +110,8 @@ def read_fc_arcpy(nodes_fc, addFields=None):
     all_fields = [f.name for f in arcpy.ListFields(nodes_fc)
                   if f.type not in ("Geometry", "OID")]
 
-    if addFields:
-        read_fields = [f for f in addFields if f in all_fields]
+    if fields:
+        read_fields = [f for f in fields if f in all_fields]
     else:
         read_fields = [f for f in all_fields if f != "NODE_ID"]
 
@@ -121,7 +133,7 @@ def read_fc_arcpy(nodes_fc, addFields=None):
     return nodeDict
 
 
-def write_fc_arcpy(nodeDict, nodes_fc, addFields, proj):
+def write_fc_arcpy(nodeDict, nodes_fc, addFields, proj, field_types=None):
     """Creates the output point node feature class using the data from
     the nodes dictionary.
 
@@ -129,13 +141,11 @@ def write_fc_arcpy(nodeDict, nodes_fc, addFields, proj):
     from POINT_X and POINT_Y.
 
     Parameters:
-        nodeDict (dict): {nodeID: {field: value, ..., "POINT_X": x,
-            "POINT_Y": y}}
+        nodeDict (dict): {nodeID: {field: value, ..., "POINT_X": x, "POINT_Y": y}}
         nodes_fc (str): Output feature class path.
-        addFields (list of str): Attribute field names to write (not
-            including NODE_ID which is always written).
-        proj (arcpy.SpatialReference): Coordinate reference system for
-            the output.
+        addFields (list of str): Attribute field names to write (not including NODE_ID which is always written).
+        proj (arcpy.SpatialReference): Coordinate reference system for the output.
+        field_types (dict, optional): Dictionary of field types for new fields.
     """
 
     out_path = os.path.dirname(nodes_fc)
@@ -151,22 +161,12 @@ def write_fc_arcpy(nodeDict, nodes_fc, addFields, proj):
     arcpy.CreateFeatureclass_management(out_path, out_name, "POINT",
                                         "", "DISABLED", "DISABLED", proj)
 
-    # Add NODE_ID field
-    arcpy.AddField_management(full_path, "NODE_ID", "LONG", "", "", "",
-                              "", "NULLABLE", "NON_REQUIRED")
+    field_types = field_types or {}
 
-    # Add attribute fields - infer type from data
-    first_node = next(iter(nodeDict.values()))
-    for f in addFields:
-        val = first_node.get(f)
-        if isinstance(val, str):
-            arcpy.AddField_management(full_path, f, "TEXT", "", "", "",
-                                      "", "NULLABLE", "NON_REQUIRED")
-        elif isinstance(val, (int, np.integer)):
-            arcpy.AddField_management(full_path, f, "LONG", "", "", "",
-                                      "", "NULLABLE", "NON_REQUIRED")
-        else:
-            arcpy.AddField_management(full_path, f, "DOUBLE", "", "", "",
+    # Add attribute fields
+    for f in ["NODE_ID"] + addFields:
+        field_type = field_types.get(f, FIELD_TYPES.get(f, "DOUBLE"))
+        arcpy.AddField_management(full_path, f, field_type, "", "", "",
                                       "", "NULLABLE", "NON_REQUIRED")
 
     # Insert rows
@@ -223,49 +223,8 @@ def update_fc_arcpy(nodeDict, nodes_fc, addFields, nodes_to_query=None):
                 cursor.updateRow(row)
 
 
-# Field types for sample feature classes (topo_fc, lc_point_fc)
-_SAMPLE_FIELD_TYPES = {
-    "POINT_X": "DOUBLE",
-    "POINT_Y": "DOUBLE",
-    "NODE_ID": "LONG",
-    "SAMPLE_ID": "LONG",
-    "TRANS_DIR": "DOUBLE",
-    "TRANSECT": "SHORT",
-    "SAMPLE": "SHORT",
-    "KEY": "TEXT",
-    "AZIMUTH": "DOUBLE",
-    "TOPOANGLE": "DOUBLE",
-    "TOPO_ELE": "DOUBLE",
-    "NODE_ELE": "DOUBLE",
-    "ELE_CHANGE": "DOUBLE",
-    "TOPODIS": "DOUBLE",
-    "SEARCHDIS": "DOUBLE",
-    "NA_SAMPLES": "SHORT",
-}
-
-
-def _get_sample_field_type(field_name, sample_value=None):
-    """Get the arcpy field type for a sample feature class field.
-
-    Uses a fixed mapping for known fields. STREAM_ID type is
-    inferred from the data. LC fields are TEXT. All other
-    raster fields (ELE, LAI, k, OH, CAN) are DOUBLE.
-    """
-    if field_name in _SAMPLE_FIELD_TYPES:
-        return _SAMPLE_FIELD_TYPES[field_name]
-    if field_name == "STREAM_ID":
-        if isinstance(sample_value, str):
-            return "TEXT"
-        return "LONG"
-    # LC fields are TEXT
-    if field_name.startswith("LC"):
-        return "TEXT"
-    # Other raster fields (ELE, LAI, k, OH, CAN) are DOUBLE
-    return "DOUBLE"
-
-
 def update_sample_fc_arcpy(point_list, sample_fc, fields_to_update,
-                           nodes_to_update, overwrite_data, proj):
+                           nodes_to_update, overwrite_data, proj, field_types=None):
     """Creates/updates the output sample point feature class using
     the data from the point list.
 
@@ -283,8 +242,8 @@ def update_sample_fc_arcpy(point_list, sample_fc, fields_to_update,
         nodes_to_update (list): List of NODE_IDs being updated.
         overwrite_data (bool): If True, overwrite all existing data. If False,
             delete existing rows for nodes_to_update before inserting.
-        proj (arcpy.SpatialReference): Coordinate reference system for
-            the output.
+        proj (arcpy.SpatialReference): Coordinate reference system for the output.
+        field_types (dict, optional): Dictionary of field types for new fields.
     """
 
     out_path = os.path.dirname(sample_fc)
@@ -297,13 +256,11 @@ def update_sample_fc_arcpy(point_list, sample_fc, fields_to_update,
         arcpy.CreateFeatureclass_management(out_path, out_name, "POINT",
                                             "", "DISABLED", "DISABLED", proj)
 
-        # Get a sample row to infer STREAM_ID type
-        sample_row = point_list[0]
-
         # Add attribute fields
-        for i, f in enumerate(fields_to_update):
-            field_type = _get_sample_field_type(
-                f, sample_value=sample_row[i + 2])
+        field_types = field_types or {}
+        for f in fields_to_update:
+            # Fields default to DOUBLE if not in dictionary
+            field_type = field_types.get(f, FIELD_TYPES.get(f, "DOUBLE"))
             arcpy.AddField_management(full_path, f, field_type, "", "", "",
                                       "", "NULLABLE", "NON_REQUIRED")
 
