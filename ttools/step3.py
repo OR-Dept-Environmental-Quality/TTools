@@ -350,7 +350,6 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 nodes_to_query = [row[0] for row in z_list]
 
                 # Write the elevation data to the TTools point feature class
-                message("Updating input nodes feature class")
                 update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
 
                 total_samples = total_samples + len(z_list)
