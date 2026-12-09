@@ -8,7 +8,7 @@ from math import radians, sin, cos, ceil
 from collections import OrderedDict
 
 from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array, message)
-from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal,
+from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal, get_field_info,
                                 get_raster_info, raster_to_array, fc_exists, delete_fc)
 
 
@@ -43,7 +43,7 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
 
 
 def update_lc_point_fc(lc_point_list, type, lc_point_fc,
-                       nodes_in_block, overwrite_data, proj):
+                       nodes_in_block, overwrite_data, proj, field_types=None):
     """Creates/updates the output landcover sample point feature
     class using the data from the landcover point list"""
 
@@ -51,7 +51,7 @@ def update_lc_point_fc(lc_point_list, type, lc_point_fc,
                         "TRANS_DIR", "TRANSECT", "SAMPLE", "KEY"] + type
 
     update_sample_fc(lc_point_list, lc_point_fc, fields_to_update,
-                     nodes_in_block, overwrite_data, proj)
+                     nodes_in_block, overwrite_data, proj, field_types=field_types)
 
 
 def setup_lcdata_headers_orthogonal(transsample_count):
@@ -562,6 +562,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         # Iterate through each block, calculate sample coordinates,
         # convert raster to array, sample the raster
         total_samples = 0
+        field_types = {"STREAM_ID": get_field_info(nodes_fc, "STREAM_ID")}
 
         for p, block in enumerate(block_extents):
             nodes_in_block = block_nodes[p]
@@ -601,8 +602,8 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             update_fc(nodeDict, nodes_fc, addFields, nodes_in_block)
 
             # Build the output point feature class using the data
-            update_lc_point_fc(lc_point_list, list(rasterDict.keys()),
-                               lc_point_fc, nodes_in_block, False, proj)
+            update_lc_point_fc(lc_point_list, list(rasterDict.keys()), lc_point_fc,
+                               nodes_in_block, False, proj, field_types=field_types)
 
             total_samples = total_samples + len(lc_point_list)
             del lc_point_list

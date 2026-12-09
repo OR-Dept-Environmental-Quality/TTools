@@ -18,6 +18,16 @@ from shapely.geometry import Point, LineString
 from shapely.ops import nearest_points, unary_union
 from pyproj import CRS, Transformer
 
+# Dictionary of field types. The fields that are not in this dictionary default to "float64" or
+# whatever is passed by the field_types argument.
+FIELD_TYPES = {"NODE_ID": "int32",
+               "STREAM_ID": "string",
+               "SAMPLE_ID": "int32",
+               "TRANSECT": "int16",
+               "SAMPLE": "int16",
+               "NA_SAMPLES": "int32",
+               "KEY": "string",
+               "LC": "string"}
 
 # ---------------------------------------------------------------------------
 # Helper functions
@@ -148,7 +158,7 @@ def get_field_info_open(path, field_name):
     fields = info["fields"].tolist()
 
     if field_name in fields:
-        return str(info["dtype"][fields.index(field_name)])
+        return str(info["dtypes"][fields.index(field_name)])
     raise ValueError(f"Field '{field_name}' not found in {path}")
 
 
@@ -206,13 +216,13 @@ def delete_fc_open(path):
         fiona.remove(file_path, driver=driver)
 
 
-def read_fc_open(nodes_fc, addFields=None):
+def read_fc_open(nodes_fc, fields=None):
     """Reads the input point feature class and returns a dictionary
     with NODE_ID used as the dictionary key.
 
     Parameters:
         nodes_fc (str): Path to the nodes feature class.
-        addFields (list of str, optional): Subset of attribute fields to read.
+        fields (list of str, optional): Subset of attribute fields to read.
             If None all attribute fields are read (except NODE_ID which
             becomes the key). Geometry coordinates (POINT_X, POINT_Y) are
             always included.
@@ -222,24 +232,21 @@ def read_fc_open(nodes_fc, addFields=None):
     """
     file_path, layer_name = _get_fc_path(nodes_fc)
 
-    if layer_name:
-        gdf = gpd.read_file(file_path, layer=layer_name)
+    columns = None
+    if fields:
+        columns = ["NODE_ID"] + fields
+
+    gdf = gpd.read_file(file_path, layer=layer_name, columns=columns, engine="pyogrio")
+
+    if fields:
+        read_fields = [f for f in fields if f in gdf.columns]
     else:
-        gdf = gpd.read_file(nodes_fc)
+        read_fields = [c for c in gdf.columns if c not in ("geometry", "NODE_ID")]
 
     nodeDict = {}
-
-    if addFields:
-        read_fields = [f for f in addFields if f in gdf.columns]
-    else:
-        read_fields = [c for c in gdf.columns
-                       if c not in ("geometry", "NODE_ID")]
-
     for idx, row in gdf.iterrows():
         nodeID = row["NODE_ID"]
-        nodeDict[nodeID] = {}
-        for f in read_fields:
-            nodeDict[nodeID][f] = row[f]
+        nodeDict[nodeID] = {f: row[f] for f in read_fields}
         if row.geometry is not None:
             nodeDict[nodeID]["POINT_X"] = row.geometry.x
             nodeDict[nodeID]["POINT_Y"] = row.geometry.y
@@ -247,7 +254,7 @@ def read_fc_open(nodes_fc, addFields=None):
     return nodeDict
 
 
-def write_fc_open(nodeDict, nodes_fc, addFields, proj):
+def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
     """Create the output point feature class using the data from
     the nodes dictionary.
 
@@ -261,6 +268,7 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj):
         addFields (list of str): Attribute field names to write (not
             including NODE_ID which is always written).
         proj (CRS): Coordinate reference system for the output.
+        field_types (dict, optional): Dictionary of field types for new fields.
     """
     data = []
     for nodeID in nodeDict:
@@ -287,8 +295,14 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj):
     if layer_name:
         kwargs["layer"] = layer_name
 
-    gdf["NODE_ID"] = gdf["NODE_ID"].astype("int32")
-    gdf.to_file(file_path, **kwargs)
+    gdf["NODE_ID"] = gdf["NODE_ID"].astype(FIELD_TYPES["NODE_ID"])
+
+    sid_type = (field_types or {}).get("STREAM_ID", FIELD_TYPES["STREAM_ID"])
+    gdf["STREAM_ID"] = gdf["STREAM_ID"].astype(sid_type)
+
+    if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
+        kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
+    gdf.to_file(file_path, engine="pyogrio", **kwargs)
 
 
 def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
@@ -378,12 +392,16 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
     if layer_name:
         kwargs["layer"] = layer_name
 
-    gdf["NODE_ID"] = gdf["NODE_ID"].astype("int32")
-    gdf.to_file(file_path, **kwargs)
+    gdf["NODE_ID"] = gdf["NODE_ID"].astype(FIELD_TYPES["NODE_ID"])
+
+    if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
+        kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
+
+    gdf.to_file(file_path, engine="pyogrio", **kwargs)
 
 
 def update_sample_fc_open(point_list, sample_fc, fields_to_update,
-                          nodes_to_update, overwrite_data, proj):
+                          nodes_to_update, overwrite_data, proj, field_types=None):
     """Creates/updates the output sample point feature class using
     the data from the point list.
 
@@ -402,6 +420,7 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
         overwrite_data (bool): If True, overwrite all existing data. If False,
             remove existing rows for nodes_to_update before adding new ones.
         proj (CRS): Coordinate reference system for the output.
+        field_types (dict, optional): Dictionary of field types for new fields.
     """
     # Build GeoDataFrame from point_list
     data = []
@@ -436,31 +455,16 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
     if layer_name:
         kwargs["layer"] = layer_name
 
-    typeDict = {
-        "NODE_ID": "int32",
-        "SAMPLE_ID": "int32",
-        "TRANSECT": "int16",
-        "SAMPLE": "int16",
-        "NA_SAMPLES": "int16",
-        "AZIMUTH": "float64",
-        "SEARCHDIS": "float64",
-    }
-
-    # Use type in typeDict, or string for LC, and float64 for all other fields.
+    field_types =  field_types or {}
+    # Use the type in FIELD_TYPES and float64 for all other fields.
     for field in fields_to_update:
-        if field in typeDict:
-            new_gdf[field] = new_gdf[field].astype(typeDict[field])
-        elif field == "STREAM_ID":
-            if str(new_gdf[field].dtype) in ("object", "str", "string"):
-                new_gdf[field] = new_gdf[field].astype(str)
-            else:
-                new_gdf[field] = new_gdf[field].astype("int32")
-        elif field.startswith("LC") or field == "KEY":
-            new_gdf[field] = new_gdf[field].astype(str)
-        else:
-            new_gdf[field] = new_gdf[field].astype("float64")
+        field_type = field_types.get(field, FIELD_TYPES.get(field, "float64"))
+        new_gdf[field] = new_gdf[field].astype(field_type)
 
-    new_gdf.to_file(file_path, **kwargs)
+    if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in new_gdf.dtypes):
+        kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
+
+    new_gdf.to_file(file_path, engine="pyogrio", **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -485,6 +489,9 @@ def read_streamline_features_open(streamline_fc, sid_field):
     file_path, layer_name = _get_fc_path(streamline_fc)
     if layer_name:
         gdf = gpd.read_file(file_path, layer=layer_name)
+    elif file_path.lower().endswith(".shp"):
+        # ADJUST_TYPE is yes so wide integers can be read from shps
+        gdf = gpd.read_file(file_path, engine="pyogrio", ADJUST_TYPE="YES")
     else:
         gdf = gpd.read_file(streamline_fc)
     features = []

@@ -124,13 +124,13 @@ def delete_fc(path):
         return delete_fc_open(path)
 
 
-def read_fc(nodes_fc, addFields=None):
+def read_fc(nodes_fc, fields=None):
     """Reads the input point feature class and returns a dictionary
     with NODE_ID used as the dictionary key.
 
     Parameters:
         nodes_fc (str): Path to the feature class.
-        addFields (list of str, optional): Subset of attribute fields to read.
+        fields (list of str, optional): Subset of attribute fields to read.
             If None all attribute fields are read. Geometry coordinates
             (POINT_X, POINT_Y) are always included.
 
@@ -139,13 +139,13 @@ def read_fc(nodes_fc, addFields=None):
     """
     if _use_arcpy:
         from ttools.arcpy_methods import read_fc_arcpy
-        return read_fc_arcpy(nodes_fc, addFields)
+        return read_fc_arcpy(nodes_fc, fields)
     else:
         from ttools.open_methods import read_fc_open
-        return read_fc_open(nodes_fc, addFields)
+        return read_fc_open(nodes_fc, fields)
 
 
-def write_fc(nodeDict, nodes_fc, addFields, proj):
+def write_fc(nodeDict, nodes_fc, addFields, proj, field_types=None):
     """Create the output point feature class using the data from
     the nodes dictionary.
 
@@ -158,13 +158,14 @@ def write_fc(nodeDict, nodes_fc, addFields, proj):
         addFields (list of str): Attribute field names to write (not including
             NODE_ID which is always written).
         proj (CRS): Coordinate reference system for the output.
+        field_types (dict, optional): Dictionary of field types for new fields.
     """
     if _use_arcpy:
         from ttools.arcpy_methods import write_fc_arcpy
-        return write_fc_arcpy(nodeDict, nodes_fc, addFields, proj)
+        return write_fc_arcpy(nodeDict, nodes_fc, addFields, proj, field_types=field_types)
     else:
         from ttools.open_methods import write_fc_open
-        return write_fc_open(nodeDict, nodes_fc, addFields, proj)
+        return write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=field_types)
 
 
 def update_fc(nodeDict, nodes_fc, addFields, nodes_to_query=None):
@@ -189,7 +190,7 @@ def update_fc(nodeDict, nodes_fc, addFields, nodes_to_query=None):
 
 
 def update_sample_fc(point_list, sample_fc, fields_to_update,
-                     nodes_to_update, overwrite_data, proj):
+                     nodes_to_update, overwrite_data, proj, field_types=None):
     """Creates/updates the output sample point feature class using
     the data from the point list.
 
@@ -204,15 +205,16 @@ def update_sample_fc(point_list, sample_fc, fields_to_update,
         nodes_to_update (list): List of NODE_IDs being updated.
         overwrite_data (bool): If True, overwrite all existing data.
         proj (CRS): Coordinate reference system for the output.
+        field_types (dict, optional): Dictionary of field types for new fields.
     """
     if _use_arcpy:
         from ttools.arcpy_methods import update_sample_fc_arcpy
         return update_sample_fc_arcpy(point_list, sample_fc, fields_to_update,
-                                      nodes_to_update, overwrite_data, proj)
+                                      nodes_to_update, overwrite_data, proj, field_types=field_types)
     else:
         from ttools.open_methods import update_sample_fc_open
         return update_sample_fc_open(point_list, sample_fc, fields_to_update,
-                                     nodes_to_update, overwrite_data, proj)
+                                     nodes_to_update, overwrite_data, proj, field_types=field_types)
 
 
 # ---------------------------------------------------------------------------
