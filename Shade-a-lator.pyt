@@ -91,7 +91,7 @@ class MakeLandCoverCodesFile:
         param0.filter.list = ["Point"]
 
         param1 = arcpy.Parameter(
-            displayName="Output Land Cover codes File",
+            displayName="Output Land Cover Codes File",
             name="lccodes_file",
             datatype="DEFile",
             parameterType="Required",
