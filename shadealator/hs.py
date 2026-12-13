@@ -38,9 +38,10 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
 
     Land cover attributes (Height, Canopy Cover, etc) for each code can be included in the output if they are
     supplied to the function. Constant numeric values, Python lambda functions, or other named
-    functions can be used to calculate the attribute.
+    functions can be used to calculate the attribute. Functions are passed as written in Python. They are not strings or
+    wrapped in quotes.
 
-    For example,
+    Examples:
 
     `canopy=0.85` assigns 0.85 as the canopy cover value to every code.
 
@@ -50,9 +51,13 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
     `height=lambda code: float(code[-3:])` uses the last three characters of each code as the height, assuming those
     characters represent a height. If the code is 12103, the returned value for height would be 103.
 
+    `height=lambda code: round(float(code), 1) if float(code) > 0 else 0` rounds the land cover codes to the tenths place
+    if the code is greater than zero, otherwise the height is set to zero. This assumes the land cover codes are
+    numeric values.
+
     `canopydepth=lambda height: height * 0.75` would set canopy depth as 75% of the height for that code.
 
-    For a custom function, say canopy_lookup()
+    For a named function, say canopy_lookup(...)
 
     def canopy_lookup(code):
         if code == 3011:
@@ -67,36 +72,47 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
    at the default of None.
 
     Parameters:
-        nodes_fc (str): Path to the TTools point feature class.
+        nodes_fc (str): Path to the TTools node feature class with at least steps 1 and 5 completed.
         lccodes_file (str): Path and name of the output land cover codes file. The lccodes_file can be used
             for input into setup_solar(...), or a Heat Source model.
             The output format is either a CSV or Microsoft Excel file. Use either .csv or .xlsx extension
-            with the output file name. If the extension is omitted .xlsx is used. T
+            with the output file name. If the extension is omitted .xlsx is used.
         canopy_data (str): Controls the canopy metric used in land cover attribtue inputs. Use ‘LAI’ for
             effective leaf area index based inputs, or ‘CanopyCover’ for canopy cover based inputs.
-        height (float or callable, optional): The height above local ground elvation (meters). Can be
-            set as a constant value or a function that uses `code`. Default is None.  Values passed
-            or calculated are written to the HEIGHT column.
-        canopy (float or callable, optional): Canopy cover as a decimal fraction (0-1). Can be
-            set as a constant value or a function that uses `code` or 'height'. Default is None.
-            Values passed or calculated are written to the CANOPY column. Used when canopy_data = "CanopyCover".
-        lai (float or callable, optional): Effective Leaf Area Index (dimensionless). Can be
-            set as a constant value or a function that uses `code` or 'height'. Default is None.
-             Default is None.  Values passed or calculated are written to the LAI column. Used
-             when canopy_data = "LAI". Default is None.
-        k (float or callable, optional): k extinction coefficient (dimensionless). Can be
-            set as a constant value or a function that uses `code`, 'height', or 'lai'. Default is None.
-            Values passed or calculated are written to the k column. Used when canopy_data = "LAI".
-            Default is None.
-        overhang (float or callable, optional): The horizontal distance (meters) that vegetaton overhangs
-            over a stream. Can be set as a constant value or a function that uses `code`, 'height', and
-            'canopy' when canopy_data = "CanopyCover" or 'lai' and 'k' when canopy_data = "LAI.
-            Default is None. Values passed or calculated are written to the OVERHANG column. Default is None.
-        canopydepth (float or callable, optional): Vertical disance through the vegetaton foilage
-            from the canopy top to the canopy base (meters). Used for calcuation of the beers law extinction
-            coeffcient. Can be set as a constant value or a function that uses `code`, 'height', 'overhang' and
-            'canopy' when canopy_data = "CanopyCover" or 'lai' and 'k' when canopy_data = "LAI.
-            Default is None. Values passed or calculated are written to the CANOPY_DEPTH column. Default is None.
+        height (float or callable, optional): The height above local ground elevation (meters).
+            Values passed or calculated are written to the HEIGHT column of lccodes_file.  Can be set as a constant
+            numeric value, a Python lambda function, or other named function. The function accepts `code` to access
+            values in the CODE column. No values are written if None. Default is None.
+        canopy (float or callable, optional): Canopy cover as a decimal fraction (0-1). Values passed or calculated
+            are written to the CANOPY column of the output. Used when canopy_data = "CanopyCover".
+            Can be set as a constant numeric value, a Python lambda function, or other named function.
+            The function accepts `code` or 'height' to access values in the CODE or HEIGHT columns.
+            No values are written if None. Default is None.
+        lai (float or callable, optional): Effective Leaf Area Index (dimensionless). Values passed or calculated
+            are written to the k column of the output. Used when canopy_data = "LAI". Can be set as a constant
+            numeric value, a Python lambda function, or other named function. The function accepts `code`,
+            'height', or 'lai' to access values in the CODE, HEIGHT, or LAI columns.
+            No values are written if None. Default is None.
+        k (float or callable, optional): k extinction coefficient (dimensionless). Values passed or calculated are
+            written to the k column of the output. Used when canopy_data = "LAI". Can be set as a constant numeric
+            value,a Python lambda function, or other named function. The function accepts `code`, 'height', or 'lai'
+            to access values in the CODE, HEIGHT, or LAI columns.
+            No values are written if None. Default is None.
+        overhang (float or callable, optional): The horizontal distance (meters) that vegetation overhangs
+            over a stream. Values passed or calculated are written to the OVERHANG column of the output. Can be set as a
+            constant numeric value, a Python lambda function, or other named function. The function accepts
+            `code` and 'height' to access values in the  CODE and HEIGHT columns. When canopy_data = "CanopyCover",
+            the function accepts 'canopy' to access values in the CANOPY column. When canopy_data = "LAI" 'lai'
+            and 'k' can be used to access values in the LAI and k columns.
+            No values are written if None. Default is None.
+        canopydepth (float or callable, optional): Vertical distance through the vegetation foliage from the canopy
+            top to the canopy base (meters). Used for calculation of the Beer's law extinction coefficient.
+            Values passed or calculated are written to the CANOPY_DEPTH column of the output. Can be set as a
+            constant numeric value, a Python lambda function, or other named function. The function accepts
+            `code`, 'height', and 'overhang' to access values in the  CODE, HEIGHT, and OVERHANG columns.
+            When canopy_data = "CanopyCover", the function accepts 'canopy' to access values in the CANOPY column.
+            When canopy_data = "LAI" 'lai' and 'k' can be used to access values in the LAI and k columns.
+            No values are written if None. Default is None.
         overwrite_data (bool): True/False flag indicating if an existing lccodes_file can be overwritten.
             Default is False.
 

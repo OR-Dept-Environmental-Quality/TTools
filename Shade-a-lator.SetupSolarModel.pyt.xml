@@ -13,8 +13,8 @@
         </scaleRange>
         <ArcGISProfile>ItemDescription</ArcGISProfile>
     </Esri>
-    <tool name="SetupSolarModel" displayname="1. Setup Heat Source 9 Solar Model"
-          toolboxalias="shadealator" xmlns="">
+    <tool name="SetupSolarModel" displayname="2. Setup Heat Source 9 Solar Model"
+          toolboxalias="Shade-a-lator" xmlns="">
         <arcToolboxHelpPath>c:\program files\arcgis\pro\Resources\Help\gp</arcToolboxHelpPath>
         <parameters>
             <param name="nodes_fc" displayname="Stream Nodes Feature Class" type="Required" direction="Input"
@@ -43,7 +43,10 @@
             </param>
 			<param name="lccodes" displayname="Land Cover Codes Input File" type="Required" direction="Input"
                    datatype="File" expression="lccodes">
-                <dialogReference>Path to the input land cover codes file. The codes and attributes in this file will be used to populate the lccodes_file for the model. The input land cover codes file is a CSV or a XLSX. The output for each model will reflect the setting for csv_mode.</dialogReference>
+                <dialogReference>Path to the input land cover codes file. The input land cover codes file can be
+                    either a CSV or Microsoft Excel XLSX file. The codes and attributes in this file will be
+                    used to populate the land cover codes file saved in the inputs directory of each model.
+                     The output file format for the model will reflect the csv_mode setting.</dialogReference>
             </param>
 			<param name="canopy_data" displayname="Canopy Data Type" type="Required" direction="Input"
                    datatype="String" expression="canopy_data">

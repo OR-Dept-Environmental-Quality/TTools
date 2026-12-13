@@ -19,43 +19,102 @@
         <parameters>
             <param name="nodes_fc" displayname="Stream Nodes Feature Class" type="Required" direction="Input"
                    datatype="Feature Layer" expression="nodes_fc">
-                <dialogReference>Path to the TTools node feature class with at least steps 1 and 5 completed. Each node must have a unique NODE_ID.</dialogReference>
+                <dialogReference>Path to the TTools node feature class with at least steps 1 and 5 completed. Each node
+                    must have a unique NODE_ID.</dialogReference>
             </param>
 			<param name="lccodes_file" displayname="Model Grouping Field" type="Required" direction="Output"
                    datatype="File" expression="lccodes_file">
-                <dialogReference>.</dialogReference>
+                <dialogReference>Path and name of the output land cover codes file. This file can be used
+                    for input into the tool `2. Setup Heat Source 9 Solar Model`, or directly as input into Heat Source
+                    model. The output format is either a CSV or Microsoft Excel XLSX file. If the extension is
+                    omitted .xlsx is used.</dialogReference>
             </param>
 			<param name="canopy_data" displayname="Canopy Data Type" type="Required" direction="Input"
                    datatype="String" expression="canopy_data">
-                <dialogReference>Controls the canopy metric used in land cover inputs. Use 'LAI' for effective leaf area index based inputs, or 'CanopyCover' for canopy cover based inputs.</dialogReference>
+                <dialogReference>Controls the canopy metric used in land cover inputs. Use 'LAI' for effective leaf
+                    area index based inputs, or 'CanopyCover' for canopy cover based inputs.</dialogReference>
             </param>
 			<param name="height" displayname="Height" type="Optional" direction="Input"
                    datatype="String" expression="height">
-                <dialogReference>.</dialogReference>
+                <dialogReference>The height above local ground elevation (meters). Values passed or calculated are
+                    written to the HEIGHT column of the output. Can be set as a constant numeric value, a
+                    Python lambda function, or other named function. The function accepts `code` to access
+                    values in the CODE column. No values are written if left blank. Functions are passed as written
+                    in Python. They are not strings or wrapped in quotes.
+
+                    Exmaple:
+                    lambda code: float(code[-3:])
+
+                    The example lambda function uses the last three characters of each code as the height, assuming those
+                    characters represent a height. If the code is 12103, the returned value for that row
+                    would be 103.</dialogReference>
             </param>
             <param name="canopy" displayname="Canopy Cover" type="Optional" direction="Input"
                    datatype="String" expression="canopy">
-                <dialogReference>.</dialogReference>
+                <dialogReference>Canopy cover as a decimal fraction (0-1). Values passed or calculated are written to
+                    the CANOPY column of the output. Used when canopy_data = "CanopyCover".
+                    Can be set as a constant numeric value, a Python lambda function, or other named function.
+                    The function accepts `code` or 'height' to access values in the CODE or HEIGHT columns.
+                    No values are written if left blank. Functions are passed as written in Python. They are not strings
+                    or wrapped in quotes.
+
+                    Example:
+                    lambda height: 0.85 if height > 0 else 0
+
+                    The example lambda function assigns 0.85 as the canopy cover if height is greater than 0,
+                    otherwise 0 is assigned.</dialogReference>
             </param>
             <param name="lai" displayname="Effective Leaf Area Index" type="Optional" direction="Input"
                    datatype="String" expression="lai">
-                <dialogReference>.</dialogReference>
+                <dialogReference>Effective Leaf Area Index (dimensionless). Values passed or calculated are written to
+                    the LAI column of the output. Used when canopy_data = "LAI". Can be set as a constant numeric value,
+                    a Python lambda function, or other named function. The function accepts `code` or 'height' to access
+                    values in the CODE or HEIGHT columns. No values are written if left blank.
+                    No values are written if left blank. Functions are passed as written in Python. They are not strings
+                    or wrapped in quotes.</dialogReference>
             </param>
 			<param name="k" displayname="k Extinction Coefficient" type="Optional" direction="Input"
                    datatype="String" expression="k">
-                <dialogReference>.</dialogReference>
+                <dialogReference>k extinction coefficient (dimensionless). Values passed or calculated are written to
+                    the k column of the output. Used when canopy_data = "LAI". Can be set as a constant numeric value,
+                    a Python lambda function, or other named function. The function accepts `code`, 'height', or 'lai'
+                    to access values in the CODE, HEIGHT, or LAI columns.
+                    No values are written if left blank. Functions are passed as written in Python. They are not strings
+                    or wrapped in quotes.</dialogReference>
             </param>
 			<param name="overhang" displayname="Overhang" type="Optional" direction="Input"
                    datatype="String" expression="overhang">
-                <dialogReference>.</dialogReference>
+                <dialogReference>The horizontal distance (meters) that vegetation overhangs over a stream.
+                    Values passed or calculated are written to the OVERHANG column of the output. Can be set as a
+                    constant numeric value, a Python lambda function, or other named function. The function accepts
+                    `code` and 'height' to access values in the  CODE and HEIGHT columns.
+                    When canopy_data = "CanopyCover", the function accepts 'canopy' to access values in the CANOPY
+                    column. When canopy_data = "LAI" 'lai' and 'k' can be used to access values in the LAI and k columns.
+                    No values are written if left blank. Functions are passed as written in Python. They are not strings
+                    or wrapped in quotes.</dialogReference>
             </param>
 			<param name="canopydepth" displayname="Canopy Depth" type="Optional" direction="Input"
                    datatype="String" expression="canopydepth">
-                <dialogReference>.</dialogReference>
+                <dialogReference>Vertical distance through the vegetation foliage from the canopy top to the canopy
+                    base (meters). Used for calculation of the Beer's law extinction coefficient. Values passed or
+                    calculated are written to the CANOPY_DEPTH column of the output. Can be set as a constant numeric
+                    value, a Python lambda function, or other named function. The function accepts
+                    `code`, 'height', and 'overhang' to access values in the  CODE, HEIGHT, and OVERHANG columns.
+                    When canopy_data = "CanopyCover", the function accepts 'canopy' to access values in the CANOPY
+                    column. When canopy_data = "LAI" 'lai' and 'k' can be used to access values in the LAI and k columns.
+                    No values are written if left blank. Functions are passed as written in Python. They are not strings
+                    or wrapped in quotes.
+
+                    Example:
+                    lambda height: height * 0.75
+
+                    The example lambda function sets the canopy depth as 75% of the height value for that code.
+                </dialogReference>
             </param>
-            <param name="overwrite_data" displayname="Overwrite an Existing Landcover Codes File" type="Required" direction="Input"
-                   datatype="Boolean" expression="overwrite_data">
-                <dialogReference>If checked, overwrites an existing file. If not checked, preserves an existing file. Defaults to False.</dialogReference>
+            <param name="overwrite_data" displayname="Overwrite an Existing Landcover Codes File" type="Required"
+                   direction="Input" datatype="Boolean" expression="overwrite_data">
+                <dialogReference>If checked, overwrites an existing file. If not checked, preserves an existing file.
+                    Defaults to False.</dialogReference>
             </param>
 
         </parameters>

@@ -13,7 +13,7 @@
 		</scaleRange>
 		<ArcGISProfile>ItemDescription</ArcGISProfile>
 	</Esri>
-	<tool name="RunSolarModel" displayname="2. Run Heat Source 9 Solar Model" toolboxalias="Shade-a-lator" xmlns="">
+	<tool name="RunSolarModel" displayname="3. Run Heat Source 9 Solar Model" toolboxalias="Shade-a-lator" xmlns="">
 		<arcToolboxHelpPath>c:\program files\arcgis\pro\Resources\Help\gp</arcToolboxHelpPath>
 		<parameters>
 			<param name="models_file" displayname="Model List" type="Required" direction="Input" datatype="File" expression="models_file">
