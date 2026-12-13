@@ -43,7 +43,7 @@
             </param>
 			<param name="lccodes" displayname="Land Cover Codes Input File" type="Required" direction="Input"
                    datatype="File" expression="lccodes">
-                <dialogReference>Path to the land cover codes file. The land cover codes file is a CSV, including when csv_mode=False.</dialogReference>
+                <dialogReference>Path to the input land cover codes file. The codes and attributes in this file will be used to populate the lccodes_file for the model. The input land cover codes file is a CSV or a XLSX. The output for each model will reflect the setting for csv_mode.</dialogReference>
             </param>
 			<param name="canopy_data" displayname="Canopy Data Type" type="Required" direction="Input"
                    datatype="String" expression="canopy_data">
