@@ -1,0 +1,87 @@
+<?xml version="1.0"?>
+<metadata xml:lang="en">
+    <Esri>
+        <CreaDate>20261210</CreaDate>
+        <CreaTime>15172500</CreaTime>
+        <ArcGISFormat>1.0</ArcGISFormat>
+        <SyncOnce>TRUE</SyncOnce>
+        <ModDate>20261210</ModDate>
+        <ModTime>15003300</ModTime>
+        <scaleRange>
+            <minScale>150000000</minScale>
+            <maxScale>5000</maxScale>
+        </scaleRange>
+        <ArcGISProfile>ItemDescription</ArcGISProfile>
+    </Esri>
+    <tool name="MakeLandCoverCodesFile" displayname="1. Make Land Cover Codes File"
+          toolboxalias="shadealator" xmlns="">
+        <arcToolboxHelpPath>c:\program files\arcgis\pro\Resources\Help\gp</arcToolboxHelpPath>
+        <parameters>
+            <param name="nodes_fc" displayname="Stream Nodes Feature Class" type="Required" direction="Input"
+                   datatype="Feature Layer" expression="nodes_fc">
+                <dialogReference>Path to the TTools node feature class with at least steps 1 and 5 completed. Each node must have a unique NODE_ID.</dialogReference>
+            </param>
+			<param name="lccodes_file" displayname="Model Grouping Field" type="Required" direction="Output"
+                   datatype="File" expression="lccodes_file">
+                <dialogReference>.</dialogReference>
+            </param>
+			<param name="canopy_data" displayname="Canopy Data Type" type="Required" direction="Input"
+                   datatype="String" expression="canopy_data">
+                <dialogReference>Controls the canopy metric used in land cover inputs. Use 'LAI' for effective leaf area index based inputs, or 'CanopyCover' for canopy cover based inputs.</dialogReference>
+            </param>
+			<param name="height" displayname="Height" type="Optional" direction="Input"
+                   datatype="String" expression="height">
+                <dialogReference>.</dialogReference>
+            </param>
+            <param name="canopy" displayname="Canopy Cover" type="Optional" direction="Input"
+                   datatype="String" expression="canopy">
+                <dialogReference>.</dialogReference>
+            </param>
+            <param name="lai" displayname="Effective Leaf Area Index" type="Optional" direction="Input"
+                   datatype="String" expression="lai">
+                <dialogReference>.</dialogReference>
+            </param>
+			<param name="k" displayname="k Extinction Coefficient" type="Optional" direction="Input"
+                   datatype="String" expression="k">
+                <dialogReference>.</dialogReference>
+            </param>
+			<param name="overhang" displayname="Overhang" type="Optional" direction="Input"
+                   datatype="String" expression="overhang">
+                <dialogReference>.</dialogReference>
+            </param>
+			<param name="canopydepth" displayname="Canopy Depth" type="Optional" direction="Input"
+                   datatype="String" expression="canopydepth">
+                <dialogReference>.</dialogReference>
+            </param>
+            <param name="overwrite_data" displayname="Overwrite an Existing Landcover Codes File" type="Required" direction="Input"
+                   datatype="Boolean" expression="overwrite_data">
+                <dialogReference>If checked, overwrites an existing file. If not checked, preserves an existing file. Defaults to False.</dialogReference>
+            </param>
+
+        </parameters>
+    </tool>
+    <dataIdInfo>
+        <idCitation>
+            <resTitle>Make Land Cover Codes File</resTitle>
+        </idCitation>
+        <searchKeys>
+			<keyword>TTools</keyword>
+			<keyword>Shade-a-lator</keyword>
+			<keyword>Heat Source</keyword>
+			<keyword>Solar radiation</keyword>
+			<keyword>Effective shade</keyword>
+
+        </searchKeys>
+    </dataIdInfo>
+    <distInfo>
+        <distributor>
+            <distorFormat>
+                <formatName>ArcToolbox Tool</formatName>
+            </distorFormat>
+        </distributor>
+    </distInfo>
+    <mdHrLv>
+        <ScopeCd value="005"/>
+    </mdHrLv>
+    <mdDateSt Sync="TRUE">20261210</mdDateSt>
+</metadata>
