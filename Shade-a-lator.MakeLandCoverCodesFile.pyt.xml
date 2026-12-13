@@ -14,7 +14,7 @@
         <ArcGISProfile>ItemDescription</ArcGISProfile>
     </Esri>
     <tool name="MakeLandCoverCodesFile" displayname="1. Make Land Cover Codes File"
-          toolboxalias="shadealator" xmlns="">
+          toolboxalias="Shade-a-lator" xmlns="">
         <arcToolboxHelpPath>c:\program files\arcgis\pro\Resources\Help\gp</arcToolboxHelpPath>
         <parameters>
             <param name="nodes_fc" displayname="Stream Nodes Feature Class" type="Required" direction="Input"
