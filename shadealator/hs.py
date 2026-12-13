@@ -3,6 +3,7 @@
 import csv
 import subprocess
 import sys
+from inspect import signature
 from pathlib import Path
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
@@ -26,6 +27,143 @@ sheetnames = {
     "tribfiles": "Tributary Data",
 }
 
+def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, lai=None, k=None,
+                 overhang=None, canopydepth=None, overwrite_data=False):
+    """Make the Heat Source land cover codes input file
+
+    Creates a CSV or XLSX land cover codes input file by reading nodes_fc
+    and the land cover values sampled by TTools step 5. Codes are derived by reading from the
+    attribute fields beginning with "LC_". The output includes a unique set of those codes across all nodes.
+    The no data value of -9999 is also included if present.
+
+    Land cover attributes (Height, Canopy Cover, etc) for each code can be included in the output if they are
+    supplied to the function. Constant numeric values, Python lambda functions, or other named
+    functions can be used to calculate the attribute.
+
+    For example,
+
+    `canopy=0.85` assigns 0.85 as the canopy cover value to every code.
+
+    `canopy=lambda height: 0.85 if height > 0 else 0` assigns 0.85 as the canopy cover if height is greater than 0,
+    otherwise 0 is assigned.
+
+    `height=lambda code: float(code[-3:])` uses the last three characters of each code as the height, assuming those
+    characters represent a height. If the code is 12103, the returned value for height would be 103.
+
+    `canopydepth=lambda height: height * 0.75` would set canopy depth as 75% of the height for that code.
+
+    For a custom function, say canopy_lookup()
+
+    def canopy_lookup(code):
+        if code == 3011:
+            return 0.00
+        else:
+            return 0.85
+
+    Then use the function like below. Note parentheses and the code argument are not included.
+    make_lccodes(nodes_fc, lccodes_file, canopy_data, canopy=canopy_lookup)
+
+   The land cover attributes are blank in the output if the functon arguments are excluded or left
+   at the default of None.
+
+    Parameters:
+        nodes_fc (str): Path to the TTools point feature class.
+        lccodes_file (str): Path and name of the output land cover codes file. The lccodes_file can be used
+            for input into setup_solar(...), or a Heat Source model.
+            The output format is either a CSV or Microsoft Excel file. Use either .csv or .xlsx extension
+            with the output file name. If the extension is omitted .xlsx is used. T
+        canopy_data (str): Controls the canopy metric used in land cover attribtue inputs. Use ‘LAI’ for
+            effective leaf area index based inputs, or ‘CanopyCover’ for canopy cover based inputs.
+        height (float or callable, optional): The height above local ground elvation (meters). Can be
+            set as a constant value or a function that uses `code`. Default is None.  Values passed
+            or calculated are written to the HEIGHT column.
+        canopy (float or callable, optional): Canopy cover as a decimal fraction (0-1). Can be
+            set as a constant value or a function that uses `code` or 'height'. Default is None.
+            Values passed or calculated are written to the CANOPY column. Used when canopy_data = "CanopyCover".
+        lai (float or callable, optional): Effective Leaf Area Index (dimensionless). Can be
+            set as a constant value or a function that uses `code` or 'height'. Default is None.
+             Default is None.  Values passed or calculated are written to the LAI column. Used
+             when canopy_data = "LAI". Default is None.
+        k (float or callable, optional): k extinction coefficient (dimensionless). Can be
+            set as a constant value or a function that uses `code`, 'height', or 'lai'. Default is None.
+            Values passed or calculated are written to the k column. Used when canopy_data = "LAI".
+            Default is None.
+        overhang (float or callable, optional): The horizontal distance (meters) that vegetaton overhangs
+            over a stream. Can be set as a constant value or a function that uses `code`, 'height', and
+            'canopy' when canopy_data = "CanopyCover" or 'lai' and 'k' when canopy_data = "LAI.
+            Default is None. Values passed or calculated are written to the OVERHANG column. Default is None.
+        canopydepth (float or callable, optional): Vertical disance through the vegetaton foilage
+            from the canopy top to the canopy base (meters). Used for calcuation of the beers law extinction
+            coeffcient. Can be set as a constant value or a function that uses `code`, 'height', 'overhang' and
+            'canopy' when canopy_data = "CanopyCover" or 'lai' and 'k' when canopy_data = "LAI.
+            Default is None. Values passed or calculated are written to the CANOPY_DEPTH column. Default is None.
+        overwrite_data (bool): True/False flag indicating if an existing lccodes_file can be overwritten.
+            Default is False.
+
+    Outputs:
+        lccodes_file in CSV or XLSX format.
+
+    Returns:
+        int: 0 after writing lccodes_file or skipping an existing file when overwrite_data = False.
+
+    """
+
+    lccodes_file = Path(lccodes_file).expanduser().resolve()
+
+    ext = lccodes_file.suffix.lower()
+    sheetname = sheetnames["lccodefile"]
+
+    if not ext:
+        ext = ".xlsx"
+        sheetname = sheetnames["lccodefile"]
+        lccodes_file = lccodes_file.with_suffix(ext)
+
+    if ext not in [".xlsx", ".csv"]:
+        raise ValueError(f"{lccodes_file.name} must be an Excel '.xlsx' or '.csv' file.")
+    csv_mode = ext == ".csv"
+
+    if lccodes_file.exists() and not overwrite_data:
+        return 0
+
+    nodeDict = read_fc(nodes_fc)
+    lc_keys = [key for key in next(iter(nodeDict.values())) if key.startswith("LC_")]
+
+    # list of unique lc codes
+    codes = sorted({code[field] for code in nodeDict.values() for field in lc_keys}, key=str)
+
+    fields = [["height", height]]
+    if canopy_data == "CanopyCover":
+        headers = ["NAME", "CODE", "HEIGHT", "CANOPY", "OVERHANG", "CANOPY_DEPTH"]
+        fields += [["canopy", canopy]]
+    elif canopy_data == "LAI":
+        headers = ["NAME", "CODE", "HEIGHT", "LAI", 'k', "OVERHANG", "CANOPY_DEPTH"]
+        fields += [["lai", lai], ["k", k]]
+    else:
+        raise ValueError("Canopy data must be either CanopyCover or LAI")
+
+    fields += [["overhang", overhang], ["canopydepth", canopydepth]]
+
+    # Convert the text input to a float or a callable lambda
+    for i, (name, value) in enumerate(fields):
+        if isinstance(value, str):
+            value = value.strip()
+            fields[i] = (name, eval(value, {}) if value.startswith("lambda") else float(value))
+
+    callable_args = {name: signature(value).parameters for name, value in fields if callable(value)}
+
+    lccodes = []
+    for code in codes:
+        values = {"code": code}
+        for name, value in fields:
+            if name in callable_args:
+                args = {p: values[p] for p in callable_args[name]}
+                value = value(**args)
+            values[name] = float(value) if value is not None else None
+        lccodes.append(["", code] + [values[name] for name, _ in fields])
+
+    write_input(path=lccodes_file, headers=headers, rows=lccodes, sheetname=sheetname, csv_mode=csv_mode)
+    return 0
+
 def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsample_count, transsample_distance,
                 lccodes, canopy_data, heatsource8, lcsampmethod, emergent, modelstart, modelend,
                 offset, dt, outputdt, model_dir, inputdir="inputs", outputdir="outputs", csv_mode=False,
@@ -36,7 +174,7 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
     hs_exe = Path(Path(__file__).resolve().parent, "bin", "hs.exe")
     model_dir = Path(model_dir).expanduser().resolve()
     ext = ".csv" if csv_mode else ".xlsx"
-    models_file = Path(model_dir, "model_list" + ext)
+    model_list = Path(model_dir, "model_list" + ext)
 
     nodeDict = read_fc(nodes_fc)
     groups = {}
@@ -208,20 +346,20 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
 
         del group_nodes
 
-    if overwrite or not models_file.exists():
-        write_input(path=models_file, headers=["GROUP", "MODEL_DIR", "STATUS"], rows=model_rows,
+    if overwrite or not model_list.exists():
+        write_input(path=model_list, headers=["GROUP", "MODEL_DIR", "STATUS"], rows=model_rows,
                     sheetname="Model List", csv_mode=csv_mode)
 
     return control_files
 
 
-def run_solar(models_file, overwrite=False, concurrent_models=1):
+def run_solar(model_list, overwrite=False, concurrent_models=1):
     """Run Heat Source solar models"""
 
     hs_exe = Path(Path(__file__).resolve().parent, "bin", "hs.exe")
-    models_file = Path(models_file).expanduser().resolve()
-    csv_mode = models_file.suffix.lower() == ".csv"
-    model_list = read_to_list(models_file, sheetname="Model List")
+    model_list = Path(model_list).expanduser().resolve()
+    csv_mode = model_list.suffix.lower() == ".csv"
+    model_list = read_to_list(model_list, sheetname="Model List")
     model_list_headers = model_list[0]
     model_list_rows = model_list[1:]
 
@@ -239,7 +377,7 @@ def run_solar(models_file, overwrite=False, concurrent_models=1):
                     msg = "Running solar model for {0}".format(model_group_val)
                     message(msg)
                     model_row[2] = "running"
-                    write_input(path=models_file, headers=model_list_headers,
+                    write_input(path=model_list, headers=model_list_headers,
                                 rows=model_list_rows, sheetname="Model List", csv_mode=csv_mode)
                     cmd = [str(hs_exe), "run", "-s", "-md", model_dir]
                     future = executor.submit(subprocess.run, cmd, check=True,
@@ -264,7 +402,7 @@ def run_solar(models_file, overwrite=False, concurrent_models=1):
                     msg = result.stdout
                     message(msg)
                     sys.stderr.write(result.stderr)
-            write_input(path=models_file, headers=model_list_headers,
+            write_input(path=model_list, headers=model_list_headers,
                         rows=model_list_rows, sheetname="Model List", csv_mode=csv_mode)
 
     if error is not None:

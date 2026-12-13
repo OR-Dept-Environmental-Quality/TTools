@@ -71,12 +71,161 @@ class Toolbox:
     def __init__(self):
         self.label = "Shade-a-lator"
         self.alias = "shadealator"
-        self.tools = [SetupSolarModel, RunSolarModel]
+        self.tools = [MakeLandCoverCodesFile, SetupSolarModel, RunSolarModel]
+
+class MakeLandCoverCodesFile:
+
+    def __init__(self):
+        self.label = "1. Make Landcover Codes File"
+        self.description = "Create Heat Source CSV or XLSX land cover codes input file from the unique set of codes sampled using TTools step 5."
+
+        param0 = arcpy.Parameter(
+            displayName="Stream Nodes Feature Class",
+            name="nodes_fc",
+            datatype="GPFeatureLayer",
+            parameterType="Required",
+            direction="Input")
+        param0.filter.list = ["Point"]
+
+        param1 = arcpy.Parameter(
+            displayName="Output Land Cover codes File",
+            name="lccodes_file",
+            datatype="DEFile",
+            parameterType="Required",
+            direction="Output")
+        param1.filter.list = ["csv", "xlsx"]
+
+        param2 = arcpy.Parameter(
+            displayName="Canopy Data Type",
+            name="canopy_data",
+            datatype="GPString",
+            parameterType="Required",
+            direction="Input")
+        param2.filter.type = "ValueList"
+        param2.filter.list = ["LAI", "CanopyCover"]
+
+        param3 = arcpy.Parameter(
+            displayName="Height",
+            name="height",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+
+        param4 = arcpy.Parameter(
+            displayName="Canopy Cover",
+            name="canopy",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+
+        param5 = arcpy.Parameter(
+            displayName="Effective Leaf Area Index",
+            name="lai",
+            datatype="GPString",
+            parameterType="Optional",,
+            direction="Input")
+
+        param6 = arcpy.Parameter(
+            displayName="k Extinction Coefficient",
+            name="k",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+
+        param7 = arcpy.Parameter(
+            displayName="Overhang",
+            name="overhang",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+
+        param8 = arcpy.Parameter(
+            displayName="Canopy Depth",
+            name="canopydepth",
+            datatype="GPString",
+            parameterType="Optional",
+            direction="Input")
+
+        param9 = arcpy.Parameter(
+            displayName="Overwrite an Existing Landcover Codes File",
+            name="overwrite_data",
+            datatype="GPBoolean",
+            parameterType="Required",
+            direction="Input")
+        param9.value = False
+
+        return [param0, param1, param2, param3, param4, param5, param6, param7, param8, param9]
+
+    def updateParameters(self, parameters):
+        lccodes_file = parameters[1].valueAsText
+
+        if lccodes_file and not Path(lccodes_file).suffix:
+            parameters[1].value = str(Path(lccodes_file).with_suffix(".xlsx"))
+
+        canopy_data = parameters[2].valueAsText
+
+        if canopy_data == "CanopyCover":
+            parameters[4].enabled
+        else:
+            parameters[5].enabled
+            parameters[6].enabled
+
+    def updateMessages(self, parameters):
+        return
+
+    def execute(self, parameters, messages):
+
+        nodes_fc = parameters[0].valueAsText
+        lccodes_file = parameters[1].valueAsText
+        canopy_data = parameters[2].valueAsText
+        height = parameters[3].valueAsText
+        canopy = parameters[4].valueAsText
+        lai = parameters[5].valueAsText
+        k = parameters[6].valueAsText
+        overhang = parameters[7].valueAsText
+        canopydepth = parameters[8].valueAsText
+        overwrite_data = bool(parameters[9].value)
+
+        log_dir = Path(model_dir).resolve()
+        log_run(self.label, parameters, log_dir)
+
+        try:
+
+            if not hs_exe.is_file():
+                msg = "Heat Source was not found at {0}. Include hs.exe in the shadealator/bin folder before running this tool.".format(hs_exe)
+                raise FileNotFoundError(msg)
+
+            from shadealator import hs
+
+            hs.make_lccodes(nodes_fc=nodes_fc,
+                            lccodes_file=lccodes_file,
+                            canopy_data=canopy_data,
+                            height=height,
+                            canopy=canopy,
+                            lai=lai,
+                            k=k,
+                            overhang=overhang,
+                            canopydepth=canopydepth,
+                            overwrite_data=overwrite_data)
+        # For arctool errors
+        except arcpy.ExecuteError:
+            msgs = arcpy.GetMessages(2)
+            arcpy.AddError(msgs)
+
+        # For other errors
+        except:
+            tbinfo = traceback.format_exc()
+
+            pymsg = "PYTHON ERRORS:\n" + tbinfo + "\nError Info:\n" +str(sys.exc_info()[1])
+            msgs = "ArcPy ERRORS:\n" + arcpy.GetMessages(2) + "\n"
+
+            arcpy.AddError(pymsg)
+            arcpy.AddError(msgs)
 
 class SetupSolarModel:
 
     def __init__(self):
-        self.label = "1. Setup Heat Source 9 Solar Model"
+        self.label = "2. Setup Heat Source 9 Solar Model"
         self.description = "Create Heat Source version 9 solar model control files and model inputs from TTools nodes. Requires TTools steps 1 - 5 be run first."
 
     def getParameterInfo(self):
@@ -131,7 +280,7 @@ class SetupSolarModel:
             datatype="DEFile",
             parameterType="Required",
             direction="Input")
-        param6.filter.list = ["csv"]
+        param6.filter.list = ["csv", "xlsx"]
 
         param7 = arcpy.Parameter(
             displayName="Canopy Data Type",
@@ -185,7 +334,7 @@ class SetupSolarModel:
         param13 = arcpy.Parameter(
             displayName="Time Offset From UTC (hours)",
             name="offset",
-            datatype="GPLong",
+            datatype="GPDouble",
             parameterType="Required",
             direction="Input")
 
@@ -334,7 +483,7 @@ class SetupSolarModel:
 class RunSolarModel:
 
     def __init__(self):
-        self.label = "2. Run Heat Source 9 Solar Model"
+        self.label = "3. Run Heat Source 9 Solar Model"
         self.description = "Run Heat Source solar models from a model list CSV or Excel file and update their statuses."
 
     def getParameterInfo(self):
