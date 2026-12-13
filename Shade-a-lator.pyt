@@ -76,8 +76,11 @@ class Toolbox:
 class MakeLandCoverCodesFile:
 
     def __init__(self):
-        self.label = "1. Make Landcover Codes File"
+        self.label = "1. Make Land Cover Codes File"
         self.description = "Create Heat Source CSV or XLSX land cover codes input file from the unique set of codes sampled using TTools step 5."
+
+    def getParameterInfo(self):
+        """Define parameter definitions"""
 
         param0 = arcpy.Parameter(
             displayName="Stream Nodes Feature Class",
@@ -122,7 +125,7 @@ class MakeLandCoverCodesFile:
             displayName="Effective Leaf Area Index",
             name="lai",
             datatype="GPString",
-            parameterType="Optional",,
+            parameterType="Optional",
             direction="Input")
 
         param6 = arcpy.Parameter(
@@ -165,10 +168,14 @@ class MakeLandCoverCodesFile:
         canopy_data = parameters[2].valueAsText
 
         if canopy_data == "CanopyCover":
-            parameters[4].enabled
+            parameters[4].enabled = True
+            parameters[5].enabled = False
+            parameters[6].enabled = False
+
         else:
-            parameters[5].enabled
-            parameters[6].enabled
+            parameters[4].enabled = False
+            parameters[5].enabled = True
+            parameters[6].enabled = True
 
     def updateMessages(self, parameters):
         return
@@ -186,7 +193,7 @@ class MakeLandCoverCodesFile:
         canopydepth = parameters[8].valueAsText
         overwrite_data = bool(parameters[9].value)
 
-        log_dir = Path(model_dir).resolve()
+        log_dir = Path(lccodes_file).expanduser().resolve().parent
         log_run(self.label, parameters, log_dir)
 
         try:
