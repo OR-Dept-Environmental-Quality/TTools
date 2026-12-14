@@ -442,7 +442,7 @@ class SetupSolarModel:
         emergent = bool(parameters[10].value)
         modelstart = parameters[11].valueAsText
         modelend = parameters[12].valueAsText
-        offset = int(parameters[13].value)
+        offset = float(parameters[13].value)
         dt = float(parameters[14].value)
         outputdt = float(parameters[15].value)
         model_dir = parameters[16].valueAsText
