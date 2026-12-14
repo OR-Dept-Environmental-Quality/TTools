@@ -89,9 +89,9 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
             The function accepts `code` or 'height' to access values in the CODE or HEIGHT columns.
             No values are written if None. Default is None.
         lai (float or callable, optional): Effective Leaf Area Index (dimensionless). Values passed or calculated
-            are written to the k column of the output. Used when canopy_data = "LAI". Can be set as a constant
+            are written to the LAI column of the output. Used when canopy_data = "LAI". Can be set as a constant
             numeric value, a Python lambda function, or other named function. The function accepts `code`,
-            'height', or 'lai' to access values in the CODE, HEIGHT, or LAI columns.
+            or 'height' to access values in the CODE or HEIGHT columns.
             No values are written if None. Default is None.
         k (float or callable, optional): k extinction coefficient (dimensionless). Values passed or calculated are
             written to the k column of the output. Used when canopy_data = "LAI". Can be set as a constant numeric
@@ -190,35 +190,32 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
     hs_exe = Path(Path(__file__).resolve().parent, "bin", "hs.exe")
     model_dir = Path(model_dir).expanduser().resolve()
     ext = ".csv" if csv_mode else ".xlsx"
-    model_list = Path(model_dir, "model_list" + ext)
+    model_run_list = Path(model_dir, "Model_Run_List" + ext)
 
     nodeDict = read_fc(nodes_fc)
-    groups = {}
+
+    # model groups is a dict keyed by the model group value which holds a dict of the nodes
+    model_groups = {}
 
     for nodeID, data in nodeDict.items():
         model_group_val = data[model_grouping_field]
-        groups[model_group_val] = groups.get(model_group_val, 0) + 1
+        model_groups.setdefault(model_group_val, {})[nodeID] = data
 
-    folders = set()
-
-    for model_group_val, node_count in groups.items():
-        folder = str(model_group_val)
-
-        # TODO Some error checking for names that can't be used as folder names
-
-        folders.add(folder.casefold())
+    # TODO Some error checking for names that can't be used as folder names
+    # The folder names are the same as each model group val
+    folders = sorted(model_groups, key=str)
 
     control_file = "HeatSource_Control" + ext
     lccodes_data = read_to_list(Path(lccodes).expanduser().resolve())
     control_files = []
     model_rows = []
 
-    for model_group_val, node_count in groups.items():
+    for model_group_val in folders:
         msg = "Setting up solar model for {0}".format(model_group_val)
         message(msg)
 
-        group_nodes = {nodeID: data for nodeID, data in nodeDict.items()
-                       if data[model_grouping_field] == model_group_val}
+        group_nodes = model_groups[model_group_val]
+        node_count = len(group_nodes)
         node_ids = sorted(group_nodes, reverse=True)
 
         run_dir = Path(model_dir, str(model_group_val))
@@ -360,22 +357,20 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
         control_files.append(str(control_path))
         model_rows.append([model_group_val, str(run_dir), ""])
 
-        del group_nodes
-
-    if overwrite or not model_list.exists():
-        write_input(path=model_list, headers=["GROUP", "MODEL_DIR", "STATUS"], rows=model_rows,
-                    sheetname="Model List", csv_mode=csv_mode)
+    if overwrite or not model_run_list.exists():
+        write_input(path=model_run_list, headers=["GROUP", "MODEL_DIR", "STATUS"], rows=model_rows,
+                    sheetname="Model Run List", csv_mode=csv_mode)
 
     return control_files
 
 
-def run_solar(model_list, overwrite=False, concurrent_models=1):
+def run_solar(model_run_list, overwrite=False, concurrent_models=1):
     """Run Heat Source solar models"""
 
     hs_exe = Path(Path(__file__).resolve().parent, "bin", "hs.exe")
-    model_list = Path(model_list).expanduser().resolve()
-    csv_mode = model_list.suffix.lower() == ".csv"
-    model_list = read_to_list(model_list, sheetname="Model List")
+    model_list_path = Path(model_run_list).expanduser().resolve()
+    csv_mode = model_list_path.suffix.lower() == ".csv"
+    model_list = read_to_list(model_list_path, sheetname="Model Run List")
     model_list_headers = model_list[0]
     model_list_rows = model_list[1:]
 
@@ -393,8 +388,8 @@ def run_solar(model_list, overwrite=False, concurrent_models=1):
                     msg = "Running solar model for {0}".format(model_group_val)
                     message(msg)
                     model_row[2] = "running"
-                    write_input(path=model_list, headers=model_list_headers,
-                                rows=model_list_rows, sheetname="Model List", csv_mode=csv_mode)
+                    write_input(path=model_list_path, headers=model_list_headers,
+                                rows=model_list_rows, sheetname="Model Run List", csv_mode=csv_mode)
                     cmd = [str(hs_exe), "run", "-s", "-md", model_dir]
                     future = executor.submit(subprocess.run, cmd, check=True,
                                              stdout=subprocess.PIPE,
@@ -418,8 +413,8 @@ def run_solar(model_list, overwrite=False, concurrent_models=1):
                     msg = result.stdout
                     message(msg)
                     sys.stderr.write(result.stderr)
-            write_input(path=model_list, headers=model_list_headers,
-                        rows=model_list_rows, sheetname="Model List", csv_mode=csv_mode)
+            write_input(path=model_list_path, headers=model_list_headers,
+                        rows=model_list_rows, sheetname="Model Run List", csv_mode=csv_mode)
 
     if error is not None:
         if isinstance(error, subprocess.CalledProcessError):
