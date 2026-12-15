@@ -22,8 +22,8 @@
                 <dialogReference>Path to the TTools node feature class with at least steps 1 and 5 completed. Each node
                     must have a unique NODE_ID.</dialogReference>
             </param>
-			<param name="lccodes_file" displayname="Output Land Cover Codes File" type="Required" direction="Output"
-                   datatype="File" expression="lccodes_file">
+			<param name="lccodefile" displayname="Output Land Cover Codes File" type="Required" direction="Output"
+                   datatype="File" expression="lccodefile">
                 <dialogReference>Path and name of the output land cover codes file. This file can be used
                     for input into the tool `2. Setup Heat Source 9 Solar Model`, or directly as input into Heat Source
                     model. The output format is either a CSV or Microsoft Excel XLSX file. If the extension is

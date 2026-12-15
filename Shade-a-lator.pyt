@@ -92,7 +92,7 @@ class MakeLandCoverCodesFile:
 
         param1 = arcpy.Parameter(
             displayName="Output Land Cover Codes File",
-            name="lccodes_file",
+            name="lccodefile",
             datatype="DEFile",
             parameterType="Required",
             direction="Output")
@@ -160,10 +160,10 @@ class MakeLandCoverCodesFile:
         return [param0, param1, param2, param3, param4, param5, param6, param7, param8, param9]
 
     def updateParameters(self, parameters):
-        lccodes_file = parameters[1].valueAsText
+        lccodefile = parameters[1].valueAsText
 
-        if lccodes_file and not Path(lccodes_file).suffix:
-            parameters[1].value = str(Path(lccodes_file).with_suffix(".xlsx"))
+        if lccodefile and not Path(lccodefile).suffix:
+            parameters[1].value = str(Path(lccodefile).with_suffix(".xlsx"))
 
         canopy_data = parameters[2].valueAsText
 
@@ -183,7 +183,7 @@ class MakeLandCoverCodesFile:
     def execute(self, parameters, messages):
 
         nodes_fc = parameters[0].valueAsText
-        lccodes_file = parameters[1].valueAsText
+        lccodefile = parameters[1].valueAsText
         canopy_data = parameters[2].valueAsText
         height = parameters[3].valueAsText
         canopy = parameters[4].valueAsText
@@ -193,7 +193,7 @@ class MakeLandCoverCodesFile:
         canopydepth = parameters[8].valueAsText
         overwrite_data = bool(parameters[9].value)
 
-        log_dir = Path(lccodes_file).expanduser().resolve().parent
+        log_dir = Path(lccodefile).expanduser().resolve().parent
         log_run(self.label, parameters, log_dir)
 
         try:
@@ -205,7 +205,7 @@ class MakeLandCoverCodesFile:
             from shadealator import hs
 
             hs.make_lccodes(nodes_fc=nodes_fc,
-                            lccodes_file=lccodes_file,
+                            lccodefile=lccodefile,
                             canopy_data=canopy_data,
                             height=height,
                             canopy=canopy,
@@ -491,13 +491,13 @@ class RunSolarModel:
 
     def __init__(self):
         self.label = "3. Run Heat Source 9 Solar Model"
-        self.description = "Run Heat Source solar models from a model list CSV or Excel file and update their statuses."
+        self.description = "Run Heat Source solar models listed in the `Model_Run_List` CSV or XLSX file."
 
     def getParameterInfo(self):
         """Define parameter definitions"""
         param0 = arcpy.Parameter(
-            displayName="Model List",
-            name="models_file",
+            displayName="Model Run List",
+            name="model_run_list",
             datatype="DEFile",
             parameterType="Required",
             direction="Input")
@@ -533,11 +533,11 @@ class RunSolarModel:
     def execute(self, parameters, messages):
 
         # Variable assignment based on user input
-        models_file = parameters[0].valueAsText
+        model_run_list = parameters[0].valueAsText
         overwrite = bool(parameters[1].value)
         concurrent_models = int(parameters[2].value)
 
-        log_dir = Path(models_file).resolve().parent
+        log_dir = Path(model_run_list).resolve().parent
         log_run(self.label, parameters, log_dir)
 
         try:
@@ -546,7 +546,7 @@ class RunSolarModel:
                 raise FileNotFoundError(msg)
 
             from shadealator import hs
-            hs.run_solar(models_file, overwrite, concurrent_models)
+            hs.run_solar(model_run_list, overwrite, concurrent_models)
 
         # For arctool errors
         except arcpy.ExecuteError:

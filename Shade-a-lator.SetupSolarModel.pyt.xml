@@ -41,8 +41,8 @@
                    datatype="Double" expression="transsample_distance">
                 <dialogReference>The distance between transect samples (meters).</dialogReference>
             </param>
-			<param name="lccodes" displayname="Land Cover Codes Input File" type="Required" direction="Input"
-                   datatype="File" expression="lccodes">
+			<param name="lccodefile" displayname="Land Cover Codes Input File" type="Required" direction="Input"
+                   datatype="File" expression="lccodefile">
                 <dialogReference>Path to the input land cover codes file. The input land cover codes file can be
                     either a CSV or Microsoft Excel XLSX file. The codes and attributes in this file will be
                     used to populate the land cover codes file saved in the inputs directory of each model.

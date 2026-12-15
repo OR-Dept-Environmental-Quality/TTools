@@ -27,7 +27,7 @@ sheetnames = {
     "tribfiles": "Tributary Data",
 }
 
-def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, lai=None, k=None,
+def make_lccodes(nodes_fc, lccodefile, canopy_data, height=None, canopy=None, lai=None, k=None,
                  overhang=None, canopydepth=None, overwrite_data=False):
     """Make the Heat Source land cover codes input file
 
@@ -66,21 +66,21 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
             return 0.85
 
     Then use the function like below. Note parentheses and the code argument are not included.
-    make_lccodes(nodes_fc, lccodes_file, canopy_data, canopy=canopy_lookup)
+    make_lccodes(nodes_fc, lccodefile, canopy_data, canopy=canopy_lookup)
 
    The land cover attributes are blank in the output if the functon arguments are excluded or left
    at the default of None.
 
     Parameters:
         nodes_fc (str): Path to the TTools node feature class with at least steps 1 and 5 completed.
-        lccodes_file (str): Path and name of the output land cover codes file. The lccodes_file can be used
+        lccodefile (str): Path and name of the output land cover codes file. The lccodefile can be used
             for input into setup_solar(...), or a Heat Source model.
             The output format is either a CSV or Microsoft Excel file. Use either .csv or .xlsx extension
             with the output file name. If the extension is omitted .xlsx is used.
         canopy_data (str): Controls the canopy metric used in land cover attribtue inputs. Use ‘LAI’ for
             effective leaf area index based inputs, or ‘CanopyCover’ for canopy cover based inputs.
         height (float or callable, optional): The height above local ground elevation (meters).
-            Values passed or calculated are written to the HEIGHT column of lccodes_file.  Can be set as a constant
+            Values passed or calculated are written to the HEIGHT column of lccodefile.  Can be set as a constant
             numeric value, a Python lambda function, or other named function. The function accepts `code` to access
             values in the CODE column. No values are written if None. Default is None.
         canopy (float or callable, optional): Canopy cover as a decimal fraction (0-1). Values passed or calculated
@@ -113,32 +113,32 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
             When canopy_data = "CanopyCover", the function accepts 'canopy' to access values in the CANOPY column.
             When canopy_data = "LAI" 'lai' and 'k' can be used to access values in the LAI and k columns.
             No values are written if None. Default is None.
-        overwrite_data (bool): True/False flag indicating if an existing lccodes_file can be overwritten.
+        overwrite_data (bool): True/False flag indicating if an existing lccodefile can be overwritten.
             Default is False.
 
     Outputs:
-        lccodes_file in CSV or XLSX format.
+        lccodefile in CSV or XLSX format.
 
     Returns:
-        int: 0 after writing lccodes_file or skipping an existing file when overwrite_data = False.
+        int: 0 after writing lccodefile or skipping an existing file when overwrite_data = False.
 
     """
 
-    lccodes_file = Path(lccodes_file).expanduser().resolve()
+    lccodefile = Path(lccodefile).expanduser().resolve()
 
-    ext = lccodes_file.suffix.lower()
+    ext = lccodefile.suffix.lower()
     sheetname = sheetnames["lccodefile"]
 
     if not ext:
         ext = ".xlsx"
         sheetname = sheetnames["lccodefile"]
-        lccodes_file = lccodes_file.with_suffix(ext)
+        lccodefile = lccodefile.with_suffix(ext)
 
     if ext not in [".xlsx", ".csv"]:
-        raise ValueError(f"{lccodes_file.name} must be an Excel '.xlsx' or '.csv' file.")
+        raise ValueError(f"{lccodefile.name} must be an Excel '.xlsx' or '.csv' file.")
     csv_mode = ext == ".csv"
 
-    if lccodes_file.exists() and not overwrite_data:
+    if lccodefile.exists() and not overwrite_data:
         return 0
 
     nodeDict = read_fc(nodes_fc)
@@ -177,11 +177,11 @@ def make_lccodes(nodes_fc, lccodes_file, canopy_data, height=None, canopy=None, 
             values[name] = float(value) if value is not None else None
         lccodes.append(["", code] + [values[name] for name, _ in fields])
 
-    write_input(path=lccodes_file, headers=headers, rows=lccodes, sheetname=sheetname, csv_mode=csv_mode)
+    write_input(path=lccodefile, headers=headers, rows=lccodes, sheetname=sheetname, csv_mode=csv_mode)
     return 0
 
 def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsample_count, transsample_distance,
-                lccodes, canopy_data, heatsource8, lcsampmethod, emergent, modelstart, modelend,
+                lccodefile, canopy_data, heatsource8, lcsampmethod, emergent, modelstart, modelend,
                 offset, dt, outputdt, model_dir, inputdir="inputs", outputdir="outputs", csv_mode=False,
                 overwrite=False, usertxt=None, name=None):
 
@@ -191,6 +191,7 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
     model_dir = Path(model_dir).expanduser().resolve()
     ext = ".csv" if csv_mode else ".xlsx"
     model_run_list = Path(model_dir, "Model_Run_List" + ext)
+    lccodefile_cf = Path(lccodefile).stem + ext
 
     nodeDict = read_fc(nodes_fc)
 
@@ -206,7 +207,7 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
     folders = sorted(model_groups, key=str)
 
     control_file = "HeatSource_Control" + ext
-    lccodes_data = read_to_list(Path(lccodes).expanduser().resolve())
+    lccodes_data = read_to_list(Path(lccodefile).expanduser().resolve())
     control_files = []
     model_rows = []
 
@@ -252,7 +253,7 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
             "-set", "tribsites=0",
             "-set", "morphfile=morphology{0}".format(ext),
             "-set", "lcdatafile=landcover{0}".format(ext),
-            "-set", "lccodefile=lccodes{0}".format(ext),
+            "-set", "lccodefile={0}".format(lccodefile_cf),
             "-set", "trans_count={0}".format(trans_count),
             "-set", "transsample_count={0}".format(transsample_count),
             "-set", "transsample_distance={0}".format(transsample_distance),
@@ -342,7 +343,7 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
             write_input(path=path, headers=data[0], rows=data[1:],
                         sheetname=sheetnames["metfiles"], csv_mode=csv_mode)
 
-        path = Path(run_inputdir, "lccodes" + ext)
+        path = Path(run_inputdir, lccodefile_cf)
         if overwrite or path not in existing_files:
             write_input(path=path, headers=lccodes_data[0], rows=lccodes_data[1:],
                         sheetname=sheetnames["lccodefile"], csv_mode=csv_mode)
