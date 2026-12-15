@@ -294,7 +294,9 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
 
             if path in existing_files and not overwrite:
                 if file_key == "morphfile":
-                    lookup_rows = [[row[0], row[1], row[2], str(run_outputdir)] for row in rows]
+                    for row in rows:
+                        streamID = group_nodes[int(row[1])]["STREAM_ID"]
+                        lookup_rows.append([model_group_val, streamID, row[1], row[2], str(run_outputdir)])
                 continue
 
 
@@ -321,14 +323,15 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
                     if file_key == "lcdatafile" or field == "ELEVATION":
                         row[i] = group_nodes[nodeID][field]
                 if file_key == "morphfile":
-                    lookup_rows.append([model_group_val, nodeID, row[2], str(run_outputdir)])
+                    streamID = group_nodes[nodeID]["STREAM_ID"]
+                    lookup_rows.append([model_group_val, streamID, nodeID, row[2], str(run_outputdir)])
 
             write_input(path=path, headers=headers, rows=rows, sheetname=sheetnames[file_key], csv_mode=csv_mode)
 
         path = Path(run_dir, "HeatSource_Met_Sites" + ext)
         if overwrite or path not in existing_files:
             data = read_to_list(path, sheetname=sheetnames["metsitesfile"])
-            data[1][2] = lookup_rows[0][2]
+            data[1][2] = lookup_rows[0][3]
 
             write_input(path=path, headers=data[0], rows=data[1:],
                         sheetname=sheetnames["metsitesfile"], csv_mode=csv_mode)
@@ -352,14 +355,14 @@ def setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsa
         if overwrite or not path.exists():
             with path.open("w", newline="", encoding="utf-8") as output:
                 writer = csv.writer(output)
-                writer.writerow(["GROUP", "NODE_ID", "STREAM_KM", "OUTPUTDIR"])
+                writer.writerow(["MODEL", "STREAM_ID", "NODE_ID", "STREAM_KM", "OUTPUTDIR"])
                 writer.writerows(lookup_rows)
 
         control_files.append(str(control_path))
         model_rows.append([model_group_val, str(run_dir), ""])
 
     if overwrite or not model_run_list.exists():
-        write_input(path=model_run_list, headers=["GROUP", "MODEL_DIR", "STATUS"], rows=model_rows,
+        write_input(path=model_run_list, headers=["MODEL", "MODEL_DIR", "STATUS"], rows=model_rows,
                     sheetname="Model Run List", csv_mode=csv_mode)
 
     return control_files
