@@ -17,7 +17,7 @@
 		<arcToolboxHelpPath>c:\program files\arcgis\pro\Resources\Help\gp</arcToolboxHelpPath>
 		<parameters>
 			<param name="model_run_list" displayname="Model Run List" type="Required" direction="Input" datatype="File" expression="model_run_list">
-				<dialogReference>Path to the 'Model_Run_List' CSV or XLSX file created from the model setup step 2. The model list has columns for 'GROUP', 'MODEL_DIR', and 'STATUS'. MODEL holds the unique identifier for each model. MODEL_DIR is the path to the model run directory containing the Heat Source control file. STATUS is a field identifying the model run status. There are three status values: running: the model is currently running. complete: the model run has completed without error. failed: the model run failed due to an error.</dialogReference>
+				<dialogReference>Path to the 'Model_Run_List' CSV or XLSX file created from the model setup step 2. The model list has columns for 'MODEL', 'MODEL_DIR', and 'STATUS'. MODEL holds the unique identifier for each model. MODEL_DIR is the path to the model run directory containing the Heat Source control file. STATUS is a field identifying the model run status. There are three status values: running: the model is currently running. complete: the model run has completed without error. failed: the model run failed due to an error.</dialogReference>
 			</param>
 			<param name="overwrite" displayname="Rerun Completed Models" type="Required" direction="Input" datatype="Boolean" expression="overwrite">
 				<dialogReference>If checked, runs all models regardless of status. Not checked skips completed models (STATUS = complete).</dialogReference>
