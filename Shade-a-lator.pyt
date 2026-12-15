@@ -283,7 +283,7 @@ class SetupSolarModel:
 
         param6 = arcpy.Parameter(
             displayName="Land Cover Codes Input File",
-            name="lccodes",
+            name="lccodefile",
             datatype="DEFile",
             parameterType="Required",
             direction="Input")
