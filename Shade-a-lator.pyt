@@ -435,7 +435,7 @@ class SetupSolarModel:
         trans_count = int(parameters[3].value)
         transsample_count = int(parameters[4].value)
         transsample_distance = float(parameters[5].value)
-        lccodes = parameters[6].valueAsText
+        lccodefile = parameters[6].valueAsText
         canopy_data = parameters[7].valueAsText
         heatsource8 = bool(parameters[8].value)
         lcsampmethod = parameters[9].valueAsText
@@ -464,7 +464,7 @@ class SetupSolarModel:
 
             from shadealator import hs
             hs.setup_solar(nodes_fc, model_grouping_field, longsample, trans_count, transsample_count, transsample_distance,
-                           lccodes, canopy_data, heatsource8, lcsampmethod, emergent, modelstart, modelend,
+                           lccodefile, canopy_data, heatsource8, lcsampmethod, emergent, modelstart, modelend,
                            offset, dt, outputdt, model_dir, inputdir, outputdir, csv_mode,
                            overwrite, usertxt, name)
 
