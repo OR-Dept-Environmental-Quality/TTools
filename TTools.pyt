@@ -614,7 +614,7 @@ class SampleLandcoverStarPattern(object):
         param9.filter.list = ["Meters", "Feet"]
 
         param10 = arcpy.Parameter(
-            displayName="Output Landcover Point Feature Class",
+            displayName="Output Landcover Sample Point Feature Class",
             name="lc_point_fc",
             datatype="DEFeatureClass",
             parameterType="Required",
@@ -629,16 +629,23 @@ class SampleLandcoverStarPattern(object):
         param11.value = 10
 
         param12 = arcpy.Parameter(
+            displayName="Round Landcover Sample Digits",
+            name="round_digits",
+            datatype="GPLong",
+            parameterType="Optional",
+            direction="Input")
+
+        param13 = arcpy.Parameter(
             displayName="Overwrite Existing Data",
             name="overwrite_data",
             datatype="GPBoolean",
             parameterType="Required",
             direction="Input")
-        param12.value = True
+        param13.value = True
 
 
         return [param0, param1, param2, param3, param4, param5, param6,
-                param7, param8, param9, param10, param11, param12]
+                param7, param8, param9, param10, param11, param12, param13]
 
     def isLicensed(self):
         return True
@@ -666,7 +673,8 @@ class SampleLandcoverStarPattern(object):
         z_units = parameters[9].valueAsText
         lc_point_fc = parameters[10].valueAsText
         block_size = float(parameters[11].value)
-        overwrite_data = bool(parameters[12].value)
+        round_digits = int(parameters[12].value)
+        overwrite_data = bool(parameters[13].value)
 
         try:
             from ttools import step5_star
@@ -674,7 +682,7 @@ class SampleLandcoverStarPattern(object):
             step5_star(nodes_fc, trans_count, transsample_count,
                        transsample_distance, zone_sample, heatsource8,
                        lc_raster, lc_units, z_raster, z_units,
-                       lc_point_fc, block_size, overwrite_data)
+                       lc_point_fc, block_size, round_digits, overwrite_data)
 
         # For arctool errors
         except arcpy.ExecuteError:
@@ -739,7 +747,7 @@ class SampleLandcoverOrthogonalMethod(object):
             datatype ="GPString",
             parameterType="Required",
             direction = "Input")
-        param5.filter.type = "ValueList";
+        param5.filter.type = "ValueList"
         param5.filter.list = ["Meters", "Feet", "None"]
         param6 = arcpy.Parameter(
             displayName="Elevation Raster",
@@ -753,10 +761,10 @@ class SampleLandcoverOrthogonalMethod(object):
             datatype ="GPString",
             parameterType="Required",
             direction = "Input")
-        param7.filter.type = "ValueList";
+        param7.filter.type = "ValueList"
         param7.filter.list = ["Meters", "Feet"]
         param8 = arcpy.Parameter(
-            displayName="Output Landcover Points",
+            displayName="Output Landcover Sample Point Feature Class",
             name = "lc_point_fc",
             datatype ="DEFeatureClass",
             parameterType="Required",
@@ -769,16 +777,23 @@ class SampleLandcoverOrthogonalMethod(object):
             direction = "Input")
         param9.value = 10
         param10 = arcpy.Parameter(
+            displayName="Round Landcover Sample Digits",
+            name="round_digits",
+            datatype="GPLong",
+            parameterType="Optional",
+            direction="Input")
+        param11 = arcpy.Parameter(
             displayName="Overwrite Existing Data",
             name = "overwrite_data",
             datatype ="GPBoolean",
             parameterType="Required",
             direction = "Input")
-        param10.value = True
+        param11.value = True
+
 
 
         return [param0, param1, param2, param3, param4, param5, param6,
-                param7, param8, param9, param10]
+                param7, param8, param9, param10, param11]
 
     def isLicensed(self):
         return True
@@ -804,15 +819,16 @@ class SampleLandcoverOrthogonalMethod(object):
         z_units = parameters[7].valueAsText
         lc_point_fc = parameters[8].valueAsText
         block_size = float(parameters[9].value)
-        overwrite_data = bool(parameters[10].value)
+        round_digits = int(parameters[10].value)
+        overwrite_data = bool(parameters[11].value)
+
 
         try:
             from ttools import step5_ortho
 
-            step5_ortho(nodes_fc, start_bank, transsample_count,
-                        transsample_distance,
+            step5_ortho(nodes_fc, start_bank, transsample_count, transsample_distance,
                         lc_raster, lc_units, z_raster, z_units,
-                        lc_point_fc, block_size, overwrite_data)
+                        lc_point_fc, block_size, round_digits, overwrite_data)
 
         # For arctool errors
         except arcpy.ExecuteError:

@@ -98,10 +98,10 @@
                     If the unit is not in feet or meters, the elevation values must be converted prior to tool input.&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
-            <param name="lc_point_fc" displayname="Output Landcover Point Feature Class" type="Required"
+            <param name="lc_point_fc" displayname="Output Landcover Sample Point Feature Class" type="Required"
                    direction="Output" datatype="Feature Class" expression="lc_point_fc">
                 <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;DIV&gt;&lt;DIV&gt;&lt;P&gt;&lt;SPAN
-                    STYLE="font-size:16pt"&gt;&lt;SPAN&gt;File path and name of output landcover point feature class.
+                    STYLE="font-size:16pt"&gt;&lt;SPAN&gt;File path and name of output landcover sample point feature class.
                     This feature identifies the location and landcover sample values for each landcover sample point.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
@@ -113,6 +113,20 @@
                     occurs, try reducing the block size. To increase processing speed, the elevation raster is
                     subdivided iteratively into smaller blocks and pulled into arrays for processing. Very large block
                     sizes may use a lot of memory and result in an error.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;&lt;/DIV&gt;
+                </dialogReference>
+            </param>
+            <param name="round_digits" displayname="Round Landcover Sample Digits" type="Optional" direction="Input"
+                   datatype="GPLong" expression="round_digits">
+                <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;P STYLE="font-size:16ptmargin:0 0 8 0;"&gt;The integer
+                    value entered controls rounding of values sampled from the Landcover Raster. Enter the desired
+                    number of digits to the right or left of the decimal point for rounding. Entering 1 will round
+                    to the tenths. Entering 0 will round to whole numbers. Entering -1 will round to the tens.
+                    If omitted, no rounding occurs. if the Landcover Units are "Feet", the rounding occurs
+                    after conversion to meters. When a sample value is exactly halfway between two values (e.g., ending in 0.5),
+                    it is always rounded up. Rounded values are saved in the Nodes Feature Class and Output Landcover
+                    Sample Points. The Landcover Raster itself is not edited. The primary purpose of rounding is to reduce
+                    trailing floating point numbers. This is useful when using raw LiDAR derived canopy height values as
+                    the Landcover Raster. Rounding will reduce the count of unique height codes.&lt;/P&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
             <param name="overwrite_data" displayname="Overwrite Existing Data" type="Required" direction="Input"
