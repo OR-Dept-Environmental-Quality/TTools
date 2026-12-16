@@ -6,6 +6,7 @@ import traceback
 from datetime import timedelta
 from math import radians, sin, cos, ceil
 from collections import OrderedDict
+from decimal import Decimal, ROUND_HALF_UP
 
 from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array, message)
 from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal, get_field_info,
@@ -389,7 +390,7 @@ def sample_raster(block, lc_point_list, raster, con):
 
 def step5(nodes_fc, method, transsample_count, transsample_distance,
           lc_raster, lc_units, z_raster, z_units, lc_point_fc,
-          block_size=10, overwrite_data=True,
+          block_size=10, round_digits=None, overwrite_data=True,
           start_bank=True,
           trans_count=8, zone_sample=False, heatsource8=False):
     """TTools Step 5: Sample Landcover
@@ -430,6 +431,17 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             Start with 10 if you aren't sure and reduce if there is an error. To increase processing
             speed rasters are subdivided iteratively into smaller blocks and pulled into arrays for
             processing. Very large block sizes may use a lot of memory and result in an error.
+        round_digits (int, optional): round_digits controls rounding of values sampled from the
+            lc_raster. Enter an integer equal to the desired number of digits to the right or left of the decimal point
+            for rounding. Entering 1 will round to the tenths. Entering 0 will round to whole numbers.
+            Entering -1 will round to the tens. If round_digits is omitted or None, no rounding occurs. Default is None.
+            If lc_units = "Feet", the rounding occurs after conversion to meters. When a sample value is
+            exactly halfway between two values (e.g., ending in 0.5), it is always rounded up
+            (round half up method, see Python decimal package for details). Rounded values are
+            saved in the nodes_fc and lc_point_fc outputs. The lc_raster itself is not edited.
+            The primary purpose of rounding is to reduce trailing floating point numbers. This is useful
+            when using raw LiDAR derived canopy height values as the lc_raster. Rounding will reduce the count
+            of unique codes.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
             overwritten.
         start_bank (bool): method="orthogonal" only. True/False flag to indicate if the transect
@@ -593,10 +605,20 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
 
                     lc_point_list = sample_raster(block, lc_point_list, raster, con)
 
+                if round_digits is not None and type == "LC" and con is not None:
+                    round_scale = Decimal(1).scaleb(-round_digits)
+                    round_val = True
+                else:
+                    round_val = False
+
                 # Update the node dict
                 for row in lc_point_list:
+                    val = row[11 + t]
+                    if round_val and val != -9999:
+                        val = float(Decimal(str(val)).quantize(round_scale, rounding=ROUND_HALF_UP))
+                        row[11 + t] = val
                     key = "{0}_{1}".format(type, row[10])
-                    nodeDict[row[5]][key] = row[11 + t]
+                    nodeDict[row[5]][key] = val
 
             # Write the landcover data to the TTools point feature class
             update_fc(nodeDict, nodes_fc, addFields, nodes_in_block)
@@ -630,7 +652,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
 def step5_star(nodes_fc, trans_count, transsample_count, transsample_distance,
                zone_sample, heatsource8,
                lc_raster, lc_units, z_raster, z_units, lc_point_fc,
-               block_size=10, overwrite_data=True):
+               block_size=10, round_digits=None, overwrite_data=True):
     """TTools Step 5: Sample Landcover - Star Pattern
 
     The star pattern sampling method will take an input point feature (from Step 1) and sample input landcover
@@ -675,6 +697,17 @@ def step5_star(nodes_fc, trans_count, transsample_count, transsample_distance,
             Start with 10 if you aren't sure and reduce if there is an error. To increase processing
             speed rasters are subdivided iteratively into smaller blocks and pulled into arrays for
             processing. Very large block sizes may use a lot of memory and result in an error.
+        round_digits (int, optional): round_digits controls rounding of values sampled from the
+            lc_raster. Enter an integer equal to the desired number of digits to the right or left of the decimal point
+            for rounding. Entering 1 will round to the tenths. Entering 0 will round to whole numbers.
+            Entering -1 will round to the tens. If round_digits is omitted or None, no rounding occurs. Default is None.
+            If lc_units = "Feet", the rounding occurs after conversion to meters. When a sample value is
+            exactly halfway between two values (e.g., ending in 0.5), it is always rounded up
+            (round half up method, see Python decimal package for details). Rounded values are
+            saved in the nodes_fc and lc_point_fc outputs. The lc_raster itself is not edited.
+            The primary purpose of rounding is to reduce trailing floating point numbers. This is useful
+            when using raw LiDAR derived canopy height values as the lc_raster. Rounding will reduce the count
+            of unique codes.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
             overwritten.
 
@@ -690,14 +723,15 @@ def step5_star(nodes_fc, trans_count, transsample_count, transsample_distance,
           lc_raster=lc_raster, lc_units=lc_units,
           z_raster=z_raster, z_units=z_units,
           lc_point_fc=lc_point_fc,
-          block_size=block_size, overwrite_data=overwrite_data,
+          block_size=block_size, round_digits=round_digits,
+          overwrite_data=overwrite_data,
           trans_count=trans_count, zone_sample=zone_sample,
           heatsource8=heatsource8)
 
 
 def step5_ortho(nodes_fc, start_bank, transsample_count, transsample_distance,
                 lc_raster, lc_units, z_raster, z_units, lc_point_fc,
-                block_size=10, overwrite_data=True):
+                block_size=10, round_digits=None, overwrite_data=True):
     """TTools Step 5: Sample Landcover - Orthogonal Method
 
     The orthogonal sampling method will take an input point feature (from Step 1) and sample an input landcover
@@ -728,6 +762,17 @@ def step5_ortho(nodes_fc, start_bank, transsample_count, transsample_distance,
             Start with 10 if you aren't sure and reduce if there is an error. To increase processing
             speed rasters are subdivided iteratively into smaller blocks and pulled into arrays for
             processing. Very large block sizes may use a lot of memory and result in an error.
+        round_digits (int, optional): round_digits controls rounding of values sampled from the
+            lc_raster. Enter an integer equal to the desired number of digits to the right or left of the decimal point
+            for rounding. Entering 1 will round to the tenths. Entering 0 will round to whole numbers.
+            Entering -1 will round to the tens. If round_digits is omitted or None, no rounding occurs. Default is None.
+            If lc_units = "Feet", the rounding occurs after conversion to meters. When a sample value is
+            exactly halfway between two values (e.g., ending in 0.5), it is always rounded up
+            (round half up method, see Python decimal package for details). Rounded values are
+            saved in the nodes_fc and lc_point_fc outputs. The lc_raster itself is not edited.
+            The primary purpose of rounding is to reduce trailing floating point numbers. This is useful
+            when using raw LiDAR derived canopy height values as the lc_raster. Rounding will reduce the count
+            of unique codes.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
             overwritten.
 
@@ -743,5 +788,6 @@ def step5_ortho(nodes_fc, start_bank, transsample_count, transsample_distance,
           lc_raster=lc_raster, lc_units=lc_units,
           z_raster=z_raster, z_units=z_units,
           lc_point_fc=lc_point_fc,
-          block_size=block_size, overwrite_data=overwrite_data,
+          block_size=block_size, round_digits=round_digits,
+          overwrite_data=overwrite_data,
           start_bank=start_bank)
