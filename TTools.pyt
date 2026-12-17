@@ -819,7 +819,7 @@ class SampleLandcoverOrthogonalMethod(object):
         z_units = parameters[7].valueAsText
         lc_point_fc = parameters[8].valueAsText
         block_size = float(parameters[9].value)
-        round_digits = int(parameters[10].value)
+        round_digits = parameters[10].value
         overwrite_data = bool(parameters[11].value)
 
 
