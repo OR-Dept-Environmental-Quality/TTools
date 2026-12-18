@@ -261,24 +261,25 @@ def read_fc_open(nodes_fc, fields=None):
     """
     file_path, layer_name = _get_fc_path(nodes_fc)
 
-    columns = None
     if fields:
         columns = ["NODE_ID"] + fields
+    else:
+        # reads all fields
+        columns = None
 
-    gdf = gpd.read_file(file_path, layer=layer_name, columns=columns, engine="pyogrio")
+    gdf = gpd.read_file(file_path, layer=layer_name, columns=columns, engine="pyogrio",
+                        use_arrow=True, arrow_to_pandas_kwargs={"types_mapper": DTYPE_MAP.get})
+
+    geometry = gdf.pop("geometry")
 
     if fields:
-        read_fields = [f for f in fields if f in gdf.columns]
-    else:
-        read_fields = [c for c in gdf.columns if c not in ("geometry", "NODE_ID")]
+        gdf = gdf.filter(items=columns)
 
-    nodeDict = {}
-    for idx, row in gdf.iterrows():
-        nodeID = row["NODE_ID"]
-        nodeDict[nodeID] = {f: row[f] for f in read_fields}
-        if row.geometry is not None:
-            nodeDict[nodeID]["POINT_X"] = row.geometry.x
-            nodeDict[nodeID]["POINT_Y"] = row.geometry.y
+    gdf["POINT_X"] = geometry.x
+    gdf["POINT_Y"] = geometry.y
+
+    gdf.index = gdf.pop("NODE_ID").to_numpy()
+    nodeDict = gdf.to_dict(orient="index")
 
     return nodeDict
 
