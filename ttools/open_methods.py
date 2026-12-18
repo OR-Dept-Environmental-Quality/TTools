@@ -1,8 +1,6 @@
 """
-Open source geo methods for various TTools processing tasks using
-pandas, geopandas, shapely, fiona, numpy, rasterio, and pyproj. Underlying
-many of these methods is GDAL which is packaged with fiona. These methods are called
-by geo_package.py when use_arcpy is False (the default).
+Open source geo methods for various TTools processing tasks.
+These methods are called by geo_package.py when use_arcpy is False (the default).
 """
 
 import os
