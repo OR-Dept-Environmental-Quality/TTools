@@ -9,16 +9,38 @@ import numpy as np
 import arcpy
 
 
-# Dictionary of field types. The fields that are not in this dictionary default to "DOUBLE" or
-# whatever is passed by the field_types argument.
+# Dictionary of field types.
 FIELD_TYPES = {"NODE_ID": "LONG",
                "STREAM_ID": "TEXT",
+               "STREAM_KM": "DOUBLE",
+               "LENGTH": "DOUBLE",
+               "LONGITUDE": "DOUBLE",
+               "LATITUDE": "DOUBLE",
+               "ASPECT": "DOUBLE",
+               "CHANWIDTH": "DOUBLE",
+               "LEFT": "DOUBLE",
+               "RIGHT": "DOUBLE",
+               "ELEVATION": "DOUBLE",
+               "Z_NODE": "DOUBLE",
+               "GRADIENT": "DOUBLE",
+               "TOPO": "DOUBLE",
+               "POINT_X": "DOUBLE",
+               "POINT_Y": "DOUBLE",
+               "AZIMUTH": "DOUBLE",
+               "TOPOANGLE": "DOUBLE",
+               "TOPO_ELE": "DOUBLE",
+               "NODE_ELE": "DOUBLE",
+               "ELE_CHANGE": "DOUBLE",
+               "TOPODIS": "DOUBLE",
+               "SEARCHDIS": "DOUBLE",
+               "NA_SAMPLES": "LONG",
                "SAMPLE_ID": "LONG",
+               "TRANS_DIR": "DOUBLE",
                "TRANSECT": "SHORT",
                "SAMPLE": "SHORT",
-               "NA_SAMPLES": "LONG",
                "KEY": "TEXT",
-               "LC": "TEXT"}
+               "LC": "TEXT",
+               "ELE": "DOUBLE"}
 
 # ---------------------------------------------------------------------------
 # CRS, field info, conversion factors
@@ -165,7 +187,7 @@ def write_fc_arcpy(nodeDict, nodes_fc, addFields, proj, field_types=None):
 
     # Add attribute fields
     for f in ["NODE_ID"] + addFields:
-        field_type = field_types.get(f, FIELD_TYPES.get(f, "DOUBLE"))
+        field_type = field_types.get(f, FIELD_TYPES[f])
         arcpy.AddField_management(full_path, f, field_type, "", "", "",
                                       "", "NULLABLE", "NON_REQUIRED")
 
@@ -218,8 +240,7 @@ def update_fc_arcpy(nodeDict, nodes_fc, addFields, nodes_to_query=None):
             nodeID = row[0]
             if nodeID in nodeDict:
                 for f, field in enumerate(addFields):
-                    if field in nodeDict[nodeID]:
-                        row[f + 1] = nodeDict[nodeID][field]
+                    row[f + 1] = nodeDict[nodeID][field]
                 cursor.updateRow(row)
 
 
@@ -259,12 +280,11 @@ def update_sample_fc_arcpy(point_list, sample_fc, fields_to_update,
         # Add attribute fields
         field_types = field_types or {}
         for f in fields_to_update:
-            # Fields default to DOUBLE if not in dictionary
-            field_type = field_types.get(f, FIELD_TYPES.get(f, "DOUBLE"))
+            field_type = field_types.get(f, FIELD_TYPES[f])
             arcpy.AddField_management(full_path, f, field_type, "", "", "",
                                       "", "NULLABLE", "NON_REQUIRED")
 
-    if not overwrite_data:
+    elif not overwrite_data:
         # Delete existing rows for nodes being updated
         whereclause = "{0} IN ({1})".format(
             "NODE_ID", ','.join(str(i) for i in nodes_to_update))
