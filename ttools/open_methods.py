@@ -436,35 +436,25 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
         overwrite_data (bool): If True, overwrite all existing data. If False,
             remove existing rows for nodes_to_update before adding new ones.
         proj (CRS): Coordinate reference system for the output.
-        field_types (dict, optional): Dictionary of field types for new fields.
+        field_types (dict, optional): Dictionary of field types to use if different from defaults.
     """
     # Build GeoDataFrame from point_list
-    data = []
-    for row in point_list:
-        d = {"geometry": Point(row[0], row[1])}
-        for i, f in enumerate(fields_to_update):
-            d[f] = row[i + 2]
-        data.append(d)
-
-    new_gdf = gpd.GeoDataFrame(data, crs=proj)
+    new_gdf = pd.DataFrame(point_list, columns=["x", "y"] + fields_to_update)
+    geometry = gpd.points_from_xy(new_gdf.pop("x"), new_gdf.pop("y"))
+    new_gdf = gpd.GeoDataFrame(new_gdf, geometry=geometry, crs=proj)
 
     file_path, layer_name = _get_fc_path(sample_fc)
 
     # If not overwriting and the file exists, merge with existing data
     if not overwrite_data and fc_exists_open(sample_fc):
-        if layer_name:
-            existing_gdf = gpd.read_file(file_path, layer=layer_name)
-        else:
-            existing_gdf = gpd.read_file(sample_fc)
+        existing_gdf = gpd.read_file(file_path, layer=layer_name, engine="pyogrio",
+                                     use_arrow = True, arrow_to_pandas_kwargs={"types_mapper": DTYPE_MAP.get})
 
         # Remove rows for nodes being updated
-        update_set = set(nodes_to_update)
-        existing_gdf = existing_gdf[~existing_gdf["NODE_ID"].isin(update_set)]
+        rows_to_remove = existing_gdf["NODE_ID"].isin(nodes_to_update)
+        existing_gdf = existing_gdf.loc[~rows_to_remove]
 
-        new_gdf = gpd.GeoDataFrame(
-            pd.concat([existing_gdf, new_gdf], ignore_index=True),
-            crs=proj
-        )
+        new_gdf = pd.concat([existing_gdf, new_gdf], ignore_index=True)
 
     driver = _get_driver(file_path)
     kwargs = {"driver": driver}
@@ -472,15 +462,16 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
         kwargs["layer"] = layer_name
 
     field_types =  field_types or {}
-    # Use the type in FIELD_TYPES and float64 for all other fields.
+    # Use the type in field_types or default FIELD_TYPES.
     for field in fields_to_update:
-        field_type = field_types.get(field, FIELD_TYPES.get(field, "float64"))
-        new_gdf[field] = new_gdf[field].astype(field_type)
+        field_type = field_types.get(field, FIELD_TYPES[field])
+        if field_type != new_gdf[field].dtype:
+            new_gdf[field] = new_gdf[field].astype(field_type)
 
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in new_gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
 
-    new_gdf.to_file(file_path, engine="pyogrio", **kwargs)
+    new_gdf.to_file(file_path, engine="pyogrio", index=False, **kwargs)
 
 
 # ---------------------------------------------------------------------------
