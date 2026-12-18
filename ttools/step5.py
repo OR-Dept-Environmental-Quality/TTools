@@ -515,7 +515,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             raise ValueError("Input points and elevation raster do not have the " +
                      "same projection. Please reproject your data.")
 
-        if lc_raster is not None and not crs_equal(lc_raster, z_raster):
+        if not crs_equal(lc_raster, z_raster):
             raise ValueError("The landcover and elevation rasters do not have the " +
                      "same projection. Please reproject your data.")
 
@@ -592,18 +592,14 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
                     transsample_distance, zone_sample, con_from_m)
 
             for t, (type, raster) in enumerate(rasterDict.items()):
-                if raster is None:
-                    for i in range(0, len(lc_point_list)):
-                        lc_point_list[i].append(-9999)
+                if raster == z_raster:
+                    con = con_z_to_m
+                elif raster == lc_raster:
+                    con = con_lc_to_m
                 else:
-                    if raster == z_raster:
-                        con = con_z_to_m
-                    elif raster == lc_raster:
-                        con = con_lc_to_m
-                    else:
-                        con = None
+                    con = None
 
-                    lc_point_list = sample_raster(block, lc_point_list, raster, con)
+                lc_point_list = sample_raster(block, lc_point_list, raster, con)
 
                 if round_digits is not None and type == "LC" and con is not None:
                     round_scale = Decimal(1).scaleb(-round_digits)
