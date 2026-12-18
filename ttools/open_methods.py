@@ -11,6 +11,7 @@ from math import radians, sin, cos
 import numpy as np
 import geopandas as gpd
 import pandas as pd
+import pyarrow as pa
 import pyogrio
 import rasterio
 import rasterio.windows
@@ -18,16 +19,44 @@ from shapely.geometry import Point, LineString
 from shapely.ops import nearest_points, unary_union
 from pyproj import CRS, Transformer
 
-# Dictionary of field types. The fields that are not in this dictionary default to "float64" or
-# whatever is passed by the field_types argument.
+# Dictionary of field types.
 FIELD_TYPES = {"NODE_ID": "int32",
                "STREAM_ID": "string",
+               "STREAM_KM": "float64",
+               "LENGTH": "float64",
+               "LONGITUDE": "float64",
+               "LATITUDE": "float64",
+               "ASPECT": "float64",
+               "CHANWIDTH": "float64",
+               "LEFT": "float64",
+               "RIGHT": "float64",
+               "ELEVATION": "float64",
+               "Z_NODE": "float64",
+               "GRADIENT": "float64",
+               "TOPO": "float64",
+               "POINT_X": "float64",
+               "POINT_Y": "float64",
+               "AZIMUTH": "float64",
+               "TOPOANGLE": "float64",
+               "TOPO_ELE": "float64",
+               "NODE_ELE": "float64",
+               "ELE_CHANGE": "float64",
+               "TOPODIS": "float64",
+               "SEARCHDIS": "float64",
+               "NA_SAMPLES": "int32",
                "SAMPLE_ID": "int32",
+               "TRANS_DIR": "float64",
                "TRANSECT": "int16",
                "SAMPLE": "int16",
-               "NA_SAMPLES": "int32",
                "KEY": "string",
-               "LC": "string"}
+               "LC": "string",
+               "ELE": "float64"}
+
+# crosswalk of pyarrow dtypes to pandas dtypes
+DTYPE_MAP = {pa.int16(): pd.Int16Dtype(),
+             pa.int32(): pd.Int32Dtype(),
+             pa.int64(): pd.Int64Dtype(),
+             pa.bool_(): pd.BooleanDtype()}
 
 # ---------------------------------------------------------------------------
 # Helper functions
@@ -317,74 +346,59 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
         nodes_fc (str): Path to the existing feature class.
         addFields (list of str): Field names to update.
         nodes_to_query (list, optional): List of NODE_IDs to update.
-            If None, updates all rows where NODE_ID is found in nodeDict.
+            If None, updates all NODE_IDs in nodeDict.
     """
     file_path, layer_name = _get_fc_path(nodes_fc)
 
-    if layer_name:
-        gdf = gpd.read_file(file_path, layer=layer_name)
-    else:
-        gdf = gpd.read_file(nodes_fc)
+    gdf = gpd.read_file(file_path, layer=layer_name, engine="pyogrio",
+                        use_arrow = True, arrow_to_pandas_kwargs={"types_mapper": DTYPE_MAP.get})
 
-    # Add fields if they don't exist
+    # Add fields if they don't exist and apply the field types
     missing_fields = [f for f in addFields if f not in gdf.columns]
     new_fields = {}
-    for f in missing_fields:
-        if f.startswith("LC"):
-            new_fields[f] = pd.Series("", index=gdf.index)
+
+    for f in missing_fields + list(gdf.columns):
+        if f.startswith("LC_") and f in addFields:
+            field_type = FIELD_TYPES["LC"]
+        elif f.startswith("TOPO"):
+            field_type = FIELD_TYPES["TOPO"]
+        elif f.startswith("ELE_"):
+            field_type = FIELD_TYPES["ELE"]
+        elif f in FIELD_TYPES and f != "STREAM_ID":
+            field_type = FIELD_TYPES[f]
         else:
-            new_fields[f] = pd.Series(np.nan, index=gdf.index)
+            # keep the existing dtype for STREAM_ID, user added fields, and geometry field
+            field_type = gdf[f].dtype
+
+        if f in missing_fields:
+            # New fields populated with empty values
+            if field_type == "string":
+                value = ""
+            else:
+                value = np.nan
+            new_fields[f] = pd.Series(data=value, index=gdf.index, dtype=field_type)
+        elif field_type != gdf[f].dtype:
+            gdf[f] = gdf[f].astype(field_type)
 
     if new_fields:
         gdf = gpd.GeoDataFrame(
             pd.concat([gdf, pd.DataFrame(new_fields)], axis=1),
             geometry=gdf.geometry.name, crs=gdf.crs)
 
-    string_fields = set()
-    for field in addFields:
-        if (hasattr(gdf[field], 'dtype') and
-                str(gdf[field].dtype) in ("object", "str", "string")):
-            string_fields.add(field)
-
-    # Build lookup set
+    # get the rows to update
     if nodes_to_query:
-        query_set = set(nodes_to_query)
+        rows_to_update = gdf["NODE_ID"].isin(nodes_to_query)
     else:
-        query_set = set(nodeDict.keys())
+        rows_to_update = gdf["NODE_ID"].isin(nodeDict.keys())
 
-    rows = []
-    present_rows = []
-    index = []
-    for nodeID in query_set:
-        if nodeID in nodeDict:
-            row = []
-            present_row = []
-            for field in addFields:
-                if field in nodeDict[nodeID]:
-                    val = nodeDict[nodeID][field]
-                    # Convert to string if the column has string dtype
-                    if field in string_fields:
-                        val = str(val) if val is not None else ""
-                    present_row.append(True)
-                else:
-                    val = np.nan
-                    present_row.append(False)
-                row.append(val)
-            rows.append(row)
-            present_rows.append(present_row)
-            index.append(nodeID)
+    # subset of nodeDict with only the nodes to update, in the same order as gdf
+    update_nodes = [nodeDict[nodeID] for nodeID in gdf.loc[rows_to_update, "NODE_ID"]]
 
-    if rows:
-        update_df = pd.DataFrame(rows, index=index, columns=addFields)
-        present_df = pd.DataFrame(present_rows, index=index,
-                                  columns=addFields)
-        target = gdf["NODE_ID"].isin(index)
-        ordered = update_df.reindex(gdf.loc[target, "NODE_ID"])
-        present = present_df.reindex(gdf.loc[target, "NODE_ID"])
-        current = gdf.loc[target, addFields]
-        values = np.where(present.to_numpy(), ordered.to_numpy(),
-                          current.to_numpy())
-        gdf.loc[target, addFields] = values
+    # update each column using its field type
+    for field in addFields:
+        vals = [node[field] for node in update_nodes]
+        vals = pd.array(vals, dtype=gdf[field].dtype)
+        gdf.loc[rows_to_update, field] = vals
 
     # Write back
     driver = _get_driver(file_path)
@@ -397,7 +411,7 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
 
-    gdf.to_file(file_path, engine="pyogrio", **kwargs)
+    gdf.to_file(file_path, engine="pyogrio", index=False, **kwargs)
 
 
 def update_sample_fc_open(point_list, sample_fc, fields_to_update,
