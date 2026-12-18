@@ -300,16 +300,15 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
         proj (CRS): Coordinate reference system for the output.
         field_types (dict, optional): Dictionary of field types for new fields.
     """
-    data = []
-    for nodeID in nodeDict:
-        row_data = {"NODE_ID": nodeID}
-        for f in addFields:
-            row_data[f] = nodeDict[nodeID].get(f)
-        row_data["geometry"] = Point(nodeDict[nodeID]["POINT_X"],
-                                     nodeDict[nodeID]["POINT_Y"])
-        data.append(row_data)
+    data = {"NODE_ID": nodeDict.keys()}
 
-    gdf = gpd.GeoDataFrame(data, crs=proj)
+    for field in addFields:
+        data[field] = [node.get(field) for node in nodeDict.values()]
+
+    x = [node["POINT_X"] for node in nodeDict.values()]
+    y = [node["POINT_Y"] for node in nodeDict.values()]
+
+    gdf = gpd.GeoDataFrame(data, geometry=gpd.points_from_xy(x,y), crs=proj)
 
     file_path, layer_name = _get_fc_path(nodes_fc)
     driver = _get_driver(file_path)
@@ -325,14 +324,16 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
     if layer_name:
         kwargs["layer"] = layer_name
 
-    gdf["NODE_ID"] = gdf["NODE_ID"].astype(FIELD_TYPES["NODE_ID"])
+    field_types = field_types or {}
 
-    sid_type = (field_types or {}).get("STREAM_ID", FIELD_TYPES["STREAM_ID"])
-    gdf["STREAM_ID"] = gdf["STREAM_ID"].astype(sid_type)
+    for field in ["NODE_ID"] + addFields:
+        field_type = field_types.get(field, FIELD_TYPES[field])
+        if field_type != gdf[field].dtype:
+            gdf[field] = gdf[field].astype(field_type)
 
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
-    gdf.to_file(file_path, engine="pyogrio", **kwargs)
+    gdf.to_file(file_path, engine="pyogrio", index=False, **kwargs)
 
 
 def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
