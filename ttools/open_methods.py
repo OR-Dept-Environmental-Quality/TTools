@@ -406,8 +406,6 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
     if layer_name:
         kwargs["layer"] = layer_name
 
-    gdf["NODE_ID"] = gdf["NODE_ID"].astype(FIELD_TYPES["NODE_ID"])
-
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
 
@@ -459,7 +457,7 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
     if layer_name:
         kwargs["layer"] = layer_name
 
-    field_types =  field_types or {}
+    field_types = field_types or {}
     # Use the type in field_types or default FIELD_TYPES.
     for field in fields_to_update:
         field_type = field_types.get(field, FIELD_TYPES[field])
