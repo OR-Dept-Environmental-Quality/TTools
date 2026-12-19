@@ -23,17 +23,18 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
 
     nodeDict = read_fc(nodes_fc)
 
-    # Check to see if the last field exists if yes add it.
-    # Grabs last field because often the first field, emergent, is zero
-    check_field = addFields[len(addFields)-1]
-    first_node = next(iter(nodeDict.values()))
-
-    if not overwrite_data and check_field in first_node:
+    # Check to see if any of LC fields have missing data
+    if not overwrite_data:
+        is_shp = str(nodes_fc).lower().endswith(".shp")
+        check_fields = [f for f in addFields if f.startswith("LC_")]
         filtered = {}
         for nodeID in nodeDict:
-            val = nodeDict[nodeID].get(check_field)
-            if val is None or val == 0 or val < -9998:
-                filtered[nodeID] = nodeDict[nodeID]
+            for field in check_fields:
+                val = nodeDict[nodeID].get(field)
+                # val != val checks whether a value is NaN. Empty shps are zero
+                if val is None or val == "" or val != val or (is_shp and val == 0):
+                    filtered[nodeID] = nodeDict[nodeID]
+                    break
         nodeDict = filtered
 
     if len(nodeDict) == 0:
