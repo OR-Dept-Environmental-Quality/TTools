@@ -105,7 +105,7 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
                     "already contain data. No updates were made.")
             endTime = time.time()
             elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
-            message(f"Step 2: Process Complete in {elapsedmin} minutes.")
+            message(f"Step 2: Complete in {elapsedmin} minutes.")
             return
 
         # Read each of the bank polylines into geometry objects

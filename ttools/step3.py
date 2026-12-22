@@ -249,7 +249,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
         overwrite_data (bool): True/False flag if existing data in nodes_fc can be overwritten. To force
             an update for specific nodes, set ELEVATION or Z_NODE to NULL or -9999. Both fields will be
             recalculated. To force a gradient update, set GRADIENT to NULL or -9999. Elevation and gradient
-            updates are independent. For shapefiles, use 0 as a NULL.
+            updates are independent.
 
     Outputs:
         nodes_fc: New fields ELEVATION and GRADIENT are added into nodes_fc.

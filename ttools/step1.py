@@ -34,7 +34,7 @@ def create_node_list(streamline_fc, sid_field, node_dx, checkDirection, z_raster
     # Check for duplicate stream IDs
     dups = list(set([i for i in sid_list if sid_list.count(i) > 1]))
     if dups:
-        raise ValueError("Step 1: There are duplicate stream IDs in input stream line" +
+        raise ValueError("Step 1: There are duplicate stream IDs in input stream line " +
                  "feature class." +
                  "\nHere are the duplicates:  \n" +
                  "{0}".format(dups))
