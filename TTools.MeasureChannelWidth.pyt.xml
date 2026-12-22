@@ -37,7 +37,9 @@
             <param name="overwrite_data" displayname="Overwrite Existing Width Fields" type="Required" direction="Input"
                    datatype="Boolean" expression="overwrite_data">
                 <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;P&gt;&lt;SPAN STYLE="font-size:16pt"&gt;&lt;SPAN&gt;Checkbox
-                    to indicate if existing channel width data in the stream nodes feature class can be overwritten.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;
+                    to indicate if existing channel width data in the stream nodes feature class can be overwritten.
+                    To force an update for specific nodes, set CHANWIDTH to NULL or -9999. CHANWIDTH, LEFT, and RIGHT
+                    will be recalculated for those nodes. For shapefiles, use 0 as a NULL.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
         </parameters>

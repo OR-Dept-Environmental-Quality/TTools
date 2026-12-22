@@ -133,7 +133,10 @@
                    datatype="Boolean" expression="overwrite_data">
                 <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;DIV&gt;&lt;DIV&gt;&lt;P&gt;&lt;SPAN
                     STYLE="font-size:16pt"&gt;&lt;SPAN&gt;Checkbox to indicate whether existing landcover data in the
-                    stream nodes feature class and in the landcover point feature class can be overwritten.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;&lt;/DIV&gt;
+                    stream nodes feature class and in the landcover point feature class can be overwritten.
+                    To force an update for specific nodes set any applicable LC_ field (e.g. LC_T0_S0) to NULL or
+                    an empty string (""). All landcover and elevation fields will be resampled for
+                    those nodes.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
         </parameters>
