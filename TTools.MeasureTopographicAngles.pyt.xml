@@ -85,7 +85,7 @@
                 <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;DIV&gt;&lt;P&gt;&lt;SPAN STYLE="font-size:16pt"&gt;&lt;SPAN&gt;Checkbox
                     to indicate if existing topographic shade angle data in the stream nodes feature class and in the
                     topographic points feature class can be overwritten. To force an update for specific nodes set
-                    any applicable TOPO_ field (e.g. TOPO_E, or TOPO01) to NULL or -9999. All topographic directions
+                    any applicable TOPO field (e.g. TOPO_E, or TOPO01) to NULL or -9999. All topographic directions
                     will be resampled for those nodes. For shapefiles, use 0 as a NULL&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>

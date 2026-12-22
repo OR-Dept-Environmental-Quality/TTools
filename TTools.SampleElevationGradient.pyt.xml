@@ -68,8 +68,7 @@
                     to indicate if existing elevation and gradient data in the stream nodes feature class can be
                     overwritten. To force an update for specific nodes, set ELEVATION or Z_NODE to NULL or -9999.
                     Both fields will be recalculated. To force a gradient update, set GRADIENT to NULL or -9999.
-                    Elevation and gradient updates are independent.
-                    For shapefiles, use 0 as a NULL.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
+                    Elevation and gradient updates are independent.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
         </parameters>

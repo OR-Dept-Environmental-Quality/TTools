@@ -528,7 +528,7 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
             arrays for processing. Very large block sizes may use a lot of memory and result in
             an error.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and topo_fc can be overwritten. To force
-            an update for specific nodes set any applicable TOPO_ field (e.g. TOPO_E, or TOPO01)
+            an update for specific nodes set any applicable TOPO field (e.g. TOPO_E, or TOPO01)
             to NULL or -9999. All topographic directions will be resampled for those nodes. For shapefiles,
             use 0 as a NULL.
 
@@ -630,7 +630,7 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
                     "already contain data. No updates were made.")
             endTime = time.time()
             elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
-            message(f"Step 4: Process Complete in {elapsedmin} minutes.")
+            message(f"Step 4: Complete in {elapsedmin} minutes.")
             return
 
         # Build the blockDict
