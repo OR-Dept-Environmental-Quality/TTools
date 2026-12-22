@@ -2,6 +2,8 @@
 Shared utility functions for TTools.
 """
 
+import sys
+
 from ttools.geo_package import to_meters_con
 
 
@@ -34,9 +36,10 @@ def message(msg):
 
 def warning(msg):
     """Print a warning message."""
-    print(msg)
     if _warning_method:
         _warning_method(msg)
+    else:
+        print(msg, file=sys.stderr, flush=True)
 
 
 # -----------------------------------------------------------------------
