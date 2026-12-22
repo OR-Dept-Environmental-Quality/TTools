@@ -34,13 +34,13 @@ def create_node_list(streamline_fc, sid_field, node_dx, checkDirection, z_raster
     # Check for duplicate stream IDs
     dups = list(set([i for i in sid_list if sid_list.count(i) > 1]))
     if dups:
-        raise ValueError("There are duplicate stream IDs in your input stream" +
+        raise ValueError("Step 1: There are duplicate stream IDs in input stream line" +
                  "feature class." +
                  "\nHere are the duplicates:  \n" +
                  "{0}".format(dups))
 
     # Now create the nodes
-    message("Creating Nodes")
+    message("Step 1: Creating Nodes")
     for streamID, geom, lineLength in features:
         numNodes = int(lineLength * con_to_m / node_dx)
         nodes = range(0, numNodes + 1)
@@ -101,7 +101,7 @@ def create_node_list(streamline_fc, sid_field, node_dx, checkDirection, z_raster
 def create_nodes_fc(nodeList, nodes_fc, streamline_fc, sid_field, proj):
     """Create the output point feature class using
     the data from the nodes list"""
-    message("Exporting Data")
+    message("Step 1: Exporting Data")
 
     addFields = ["STREAM_ID", "STREAM_KM", "LENGTH",
                  "LONGITUDE", "LATITUDE", "ASPECT"]
@@ -150,7 +150,7 @@ def check_stream_direction(stream, z_raster, streamID):
         # do not reverse stream km
         flip = 0
     else:
-        message("Reversing {0}".format(streamID))
+        message("Step 1: Reversing {0}".format(streamID))
         # reversed stream km
         flip = 1
 
@@ -199,19 +199,19 @@ def step1(streamline_fc, sid_field, node_dx, cont_stream_km,
         if fc_exists(nodes_fc):
             raise ValueError("This output already exists: \n" +
                      "{0}\n".format(nodes_fc) +
-                     "Please rename your output.")
+                     "Please rename or delete the stream nodes feature class.")
 
         # Get the spatial projection of the input stream lines
         proj = get_crs(streamline_fc)
 
         if checkDirection is True:
             if z_raster is None:
-                raise ValueError("z_raster must be set when checkDirection is True.")
+                raise ValueError("Step 1: z_raster must be set when checkDirection is True.")
 
             # Check to make sure the elevation raster and input
             # streams are in the same projection.
             if not crs_equal(streamline_fc, z_raster):
-                raise ValueError("Input stream line and elevation raster do not have "
+                raise ValueError("Step 1: Input stream line and elevation raster do not have "
                          "the same projection. Please reproject your data.")
 
         # Create the stream nodes and return them as a list
@@ -243,7 +243,7 @@ def step1(streamline_fc, sid_field, node_dx, cont_stream_km,
         endTime = time.time()
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspernode = timedelta(seconds=(endTime - startTime) / len(nodeList)).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        message("Step 1: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         import traceback

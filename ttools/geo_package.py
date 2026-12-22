@@ -297,8 +297,9 @@ def read_polyline_geometry(polyline_fc):
 
 
 def calc_channel_width(node_x, node_y, bank_geom, aspect, line_dis, proj):
-    """Calculate the distance from a node to a bank along a
-    perpendicular transect.
+    """Calculate the distance from a node to a channel bank 90 degrees perpendicular
+    to the stream aspect. If there isn't a channel bank polyline 90 degrees perpendicular to the
+    stream aspect, the function will return the distance to the nearest edge at any aspect.
 
     Parameters:
         node_x (float): Node X coordinate.
@@ -309,7 +310,8 @@ def calc_channel_width(node_x, node_y, bank_geom, aspect, line_dis, proj):
         proj (CRS): Coordinate reference system.
 
     Returns:
-        float: Distance from node to bank in spatial units.
+        (float, bool) : A tuple with first value being the distance from node to bank in spatial units.
+            The second value is a boolean indicating if there is a bank intersection 90 degrees from stream aspect.
     """
     if _use_arcpy:
         from ttools.arcpy_methods import calc_channel_width_arcpy
