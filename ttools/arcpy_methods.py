@@ -396,10 +396,10 @@ def read_polyline_geometry_arcpy(polyline_fc):
     return poly_geom
 
 
-def calc_channel_width_arcpy(node_x, node_y, bank_geom, aspect, line_dis,
-                             proj):
-    """Calculate the distance from a node to a bank along a
-    perpendicular transect.
+def calc_channel_width_arcpy(node_x, node_y, bank_geom, aspect, line_dis, proj):
+    """Calculate the distance from a node to a channel bank 90 degrees perpendicular
+    to the stream aspect. If there isn't a channel bank polyline 90 degrees perpendicular to the
+    stream aspect, the function will return the distance to the nearest edge at any aspect.
 
     Parameters:
         node_x (float): Node X coordinate.
@@ -410,7 +410,8 @@ def calc_channel_width_arcpy(node_x, node_y, bank_geom, aspect, line_dis,
         proj (arcpy.SpatialReference): Coordinate reference system.
 
     Returns:
-        float: Distance from node to bank in spatial units.
+        (float, bool) : A tuple with first value being the distance from node to bank in spatial units.
+            The second value is a boolean indicating if there is a bank intersection 90 degrees from stream aspect.
     """
     node_geom = arcpy.PointGeometry(arcpy.Point(node_x, node_y), proj)
     pt1 = node_geom.pointFromAngleAndDistance(aspect, line_dis, "PLANAR")
@@ -419,13 +420,15 @@ def calc_channel_width_arcpy(node_x, node_y, bank_geom, aspect, line_dis,
 
     if pt2.centroid:
         to_bank_distance = node_geom.distanceTo(pt2)
+        bank_intersect = True
     else:
         # No intersection = no bank 90 deg from aspect
         # Find the minimum distance to bank, regardless of the angle
         near_distance = bank_geom.queryPointAndDistance(node_geom.centroid)
         to_bank_distance = near_distance[2]
+        bank_intersect = False
 
-    return (to_bank_distance)
+    return (to_bank_distance, bank_intersect)
 
 
 # ---------------------------------------------------------------------------

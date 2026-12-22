@@ -1,4 +1,5 @@
 """TTools Step 5: Sample Landcover"""
+
 import sys
 import gc
 import time
@@ -8,7 +9,7 @@ from math import radians, sin, cos, ceil
 from collections import OrderedDict
 from decimal import Decimal, ROUND_HALF_UP
 
-from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array, message)
+from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array, message, warning)
 from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal, get_field_info,
                                 get_raster_info, raster_to_array, fc_exists, delete_fc)
 
@@ -36,10 +37,6 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
                     filtered[nodeID] = nodeDict[nodeID]
                     break
         nodeDict = filtered
-
-    if len(nodeDict) == 0:
-        raise ValueError("The fields checked in the input point feature class " +
-                 "have existing data. There is nothing to process. Exiting")
 
     return nodeDict
 
@@ -251,7 +248,7 @@ def create_block_list(nodeDict, nodes, block_size, buffer):
     for each block that will be iteratively extracted to an array
     and the other containing node IDs within each block extent."""
 
-    message("Calculating block extents")
+    message("Step 5: Calculating block extents")
     x_coord_list = [nodeDict[nodeID]["POINT_X"] for nodeID in nodes]
     y_coord_list = [nodeDict[nodeID]["POINT_Y"] for nodeID in nodes]
 
@@ -444,7 +441,9 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             when using raw LiDAR derived canopy height values as the lc_raster. Rounding will reduce the count
             of unique codes.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
-            overwritten.
+            overwritten. To force an update for specific nodes set any applicable LC_ field (e.g. LC_T0_S0)
+            to NULL or an empty string (""). All landcover and elevation fields will be resampled for
+            those nodes.
         start_bank (bool): method="orthogonal" only. True/False flag to indicate if the transect
             should start at the stream bank. If False the transect will start at the stream node.
             Normally set to True.
@@ -482,7 +481,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         elif method == "star":
             msg = "Step 5: Sample Landcover - Star Pattern"
         else:
-            raise ValueError("Invalid method. Use 'orthogonal' or 'star'.")
+            raise ValueError("Step 5: Invalid method. Use 'orthogonal' or 'star'.")
         message(msg)
 
         # keeping track of time
@@ -513,11 +512,11 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         # Check to make sure the raster and input
         # points are in the same projection.
         if not crs_equal(nodes_fc, z_raster):
-            raise ValueError("Input points and elevation raster do not have the " +
+            raise ValueError("Step 5: Input stream nodes and elevation raster do not have the " +
                      "same projection. Please reproject your data.")
 
         if not crs_equal(lc_raster, z_raster):
-            raise ValueError("The landcover and elevation rasters do not have the " +
+            raise ValueError("Step 5: The landcover and elevation rasters do not have the " +
                      "same projection. Please reproject your data.")
 
         # Setup the raster dictionary. It is ordered because
@@ -552,6 +551,14 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             # read the node data into the node dictionary
             nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
 
+        if len(nodeDict) == 0:
+            warning("Step 5: [WARNING] The fields checked in the stream nodes feature class " +
+                    "already contain data. No updates were made.")
+            endTime = time.time()
+            elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
+            message(f"Step 5: Complete in {elapsedmin} minutes.")
+            return
+
         # Get a list of the nodes, sort them
         nodes = list(nodeDict.keys())
         nodes.sort()
@@ -580,7 +587,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         for p, block in enumerate(block_extents):
             nodes_in_block = block_nodes[p]
             nodes_in_block.sort()
-            message("Processing block {0} of {1}".format(p + 1, len(block_extents)))
+            message("Step 5: Processing block {0} of {1}".format(p + 1, len(block_extents)))
 
             # build the landcover sample list
             if method == "orthogonal":
@@ -633,7 +640,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspersample = timedelta(seconds=(endTime - startTime) /
                                 total_samples).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per sample".format(elapsedmin, mspersample))
+        message("Step 5: Complete in {0} minutes. {1} microseconds per sample".format(elapsedmin, mspersample))
 
     except Exception:
         tbinfo = traceback.format_exc()
@@ -706,7 +713,9 @@ def step5_star(nodes_fc, trans_count, transsample_count, transsample_distance,
             when using raw LiDAR derived canopy height values as the lc_raster. Rounding will reduce the count
             of unique codes.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
-            overwritten.
+            overwritten. To force an update for specific nodes set any applicable LC_ field (e.g. LC_T0_S0)
+            to NULL or an empty string (""). All landcover and elevation fields will be resampled for
+            those nodes.
 
     Outputs:
         nodes_fc: New fields are added into nodes_fc with the landcover and elevation values for
@@ -771,7 +780,9 @@ def step5_ortho(nodes_fc, start_bank, transsample_count, transsample_distance,
             when using raw LiDAR derived canopy height values as the lc_raster. Rounding will reduce the count
             of unique codes.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
-            overwritten.
+            overwritten. To force an update for specific nodes set any applicable LC_ field (e.g. LC_T0_S0)
+            to NULL or an empty string (""). All landcover and elevation fields will be resampled for
+            those nodes.
 
     Outputs:
         nodes_fc: New fields are added into nodes_fc with the landcover and elevation values for

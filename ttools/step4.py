@@ -9,7 +9,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from ttools.utils import (from_meters_con, from_z_units_to_meters_con, message)
+from ttools.utils import (from_meters_con, from_z_units_to_meters_con, message, warning)
 from ttools.geo_package import (read_fc, update_fc, update_sample_fc, get_crs, crs_equal, get_field_info, to_meters_con,
                                 get_raster_info, raster_to_array, fc_exists, delete_fc)
 
@@ -23,18 +23,19 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     """Reads the input point feature class and returns the STREAM_ID,
     NODE_ID, and X/Y coordinates as a dictionary"""
 
-    message("Reading nodes feature class")
+    message("Step 4: Reading nodes feature class")
 
     nodeDict = read_fc(nodes_fc)
 
     if not overwrite_data:
+        is_shp = str(nodes_fc).lower().endswith(".shp")
         # if the data is null or zero (0 = default for shapefile),
         # it is retrieved and will be overwritten.
         filtered = {}
         for nodeID in nodeDict:
             for field in addFields:
                 val = nodeDict[nodeID].get(field)
-                if val is None or val == 0 or val < -9998 or np.isnan(val):
+                if val is None or val < -9998 or np.isnan(val) or (is_shp and val == 0):
                     filtered[nodeID] = nodeDict[nodeID]
                     break
         nodeDict = filtered
@@ -43,10 +44,6 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     for nodeID in nodeDict:
         for field in addFields:
             nodeDict[nodeID].pop(field, None)
-
-    if len(nodeDict) == 0:
-        raise ValueError("The fields checked in the input point feature class " +
-                 "have existing data. There is nothing to process. Exiting")
 
     return nodeDict
 
@@ -111,7 +108,7 @@ def create_blocks(nodeDict, block_size, searchDistance_max, buffer, azimuths):
     and the other containing the start and stop distances for each
     topo line that is within the block extent."""
 
-    message("Preparing blocks and topo sampling")
+    message("Step 4: Preparing blocks and topo sampling")
 
     # Create a dictionary to lookup which nodesIDs can be updated after
     # the block has been sampled.
@@ -530,8 +527,10 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
             processing the z_raster is subdivided iteratively into smaller blocks and pulled into
             arrays for processing. Very large block sizes may use a lot of memory and result in
             an error.
-        overwrite_data (bool): True/False flag if existing data in nodes_fc and topo_fc can be
-            overwritten.
+        overwrite_data (bool): True/False flag if existing data in nodes_fc and topo_fc can be overwritten. To force
+            an update for specific nodes set any applicable TOPO_ field (e.g. TOPO_E, or TOPO01)
+            to NULL or -9999. All topographic directions will be resampled for those nodes. For shapefiles,
+            use 0 as a NULL.
 
     Outputs:
         nodes_fc: New fields are added into nodes_fc with the maximum topographic shade angles
@@ -564,8 +563,8 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
         # Check to make sure the raster and input
         # points are in the same projection.
         if not crs_equal(nodes_fc, z_raster):
-            raise ValueError("Input points and elevation raster do not have the " +
-                     "same projection. Please reproject your data.")
+            raise ValueError("Step 4: Input stream nodes and elevation raster do not have the " +
+                             "same projection. Please reproject your data.")
 
         # Get the units conversion factors
         con_z_to_m = from_z_units_to_meters_con(z_units)
@@ -626,6 +625,14 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
         # Read the feature class data into a dictionary
         nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
 
+        if len(nodeDict) == 0:
+            warning("Step 4: [WARNING] The fields checked in the stream nodes feature class " +
+                    "already contain data. No updates were made.")
+            endTime = time.time()
+            elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
+            message(f"Step 4: Process Complete in {elapsedmin} minutes.")
+            return
+
         # Build the blockDict
         blockDict = create_blocks(nodeDict, block_size, searchDistance_max,
                                   x_cellsize, azimuths)
@@ -642,7 +649,7 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
             block_samples = blockDict[blockID]["samples"]
             block_samples.sort()
 
-            message("Processing block {0} of {1}".format(p + 1, len(blockIDs)))
+            message("Step 4: Processing block {0} of {1}".format(p + 1, len(blockIDs)))
 
             # calculate coordinates along the
             # portion of the topo line in the block,
@@ -705,7 +712,7 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
         endTime = time.time()
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspernode = timedelta(seconds=(endTime - startTime) / len(nodeDict.keys())).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        message("Step 4: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         tbinfo = traceback.format_exc()

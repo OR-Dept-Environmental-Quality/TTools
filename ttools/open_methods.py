@@ -553,10 +553,10 @@ def read_polyline_geometry_open(polyline_fc):
     return poly_geom
 
 
-def calc_channel_width_open(node_x, node_y, bank_geom, aspect, line_dis,
-                            proj):
-    """Calculate the distance from a node to a stream bank along a
-    perpendicular transect.
+def calc_channel_width_open(node_x, node_y, bank_geom, aspect, line_dis, proj):
+    """Calculate the distance from a node to a channel bank 90 degrees perpendicular
+    to the stream aspect. If there isn't a channel bank polyline 90 degrees perpendicular to the
+    stream aspect, the function will return the distance to the nearest edge at any aspect.
 
     Parameters:
         node_x (float): Node X coordinate.
@@ -567,7 +567,8 @@ def calc_channel_width_open(node_x, node_y, bank_geom, aspect, line_dis,
         proj: Coordinate reference system (unused in open-source backend).
 
     Returns:
-        float: Distance from node to bank in spatial units.
+        (float, bool) : A tuple with first value being the distance from node to bank in spatial units.
+            The second value is a boolean indicating if there is a bank intersection 90 degrees from stream aspect.
     """
     # Create a point at the given angle and distance from the node
     pt1_x = node_x + line_dis * sin(radians(aspect))
@@ -587,13 +588,15 @@ def calc_channel_width_open(node_x, node_y, bank_geom, aspect, line_dis,
         else:
             # Intersection is a line segment or other geometry
             to_bank_distance = node_pt.distance(pt2)
+        bank_intersect = True
     else:
         # No intersection = no bank 90 deg from aspect
         # Find the minimum distance to bank, regardless of the angle
         nearest_pt = nearest_points(node_pt, bank_geom)[1]
         to_bank_distance = node_pt.distance(nearest_pt)
+        bank_intersect = False
 
-    return (to_bank_distance)
+    return (to_bank_distance, bank_intersect)
 
 # ---------------------------------------------------------------------------
 # Raster Processing

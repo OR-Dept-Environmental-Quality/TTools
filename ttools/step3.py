@@ -7,8 +7,9 @@ from datetime import timedelta
 import itertools
 from math import ceil
 from collections import defaultdict
+import numpy as np
 
-from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array, message)
+from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array, message, warning)
 from ttools.geo_package import (read_fc, update_fc, crs_equal, get_raster_info, raster_to_array, fc_exists)
 
 
@@ -26,14 +27,10 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
                 val = node.get(field)
                 # if the data is null or zero (0 = default for shapefile),
                 # it is retrieved and will be overwritten.
-                if val is None or val < -9998 or val != val or (is_shp and val == 0):
+                if val is None or val < -9998 or np.isnan(val) or (is_shp and val == 0):
                     filtered[nodeID] = node
                     break
         nodeDict = filtered
-
-    if "GRADIENT" in addFields and len(nodeDict) == 0:
-        raise ValueError("The gradient field checked in the input point feature class "+
-                 "have existing data. There is nothing to process. Exiting")
 
     return nodeDict
 
@@ -44,7 +41,7 @@ def create_block_list(nodeDict, nodes, block_size, buffer):
     and the other containing the stream and node IDs within each
     block extent."""
 
-    message("Calculating block extents")
+    message("Step 3: Calculating block extents")
     x_coord_list = [nodeDict[nodeID]["POINT_X"] for nodeID in nodes]
     y_coord_list = [nodeDict[nodeID]["POINT_Y"] for nodeID in nodes]
 
@@ -249,7 +246,10 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             processing the z_raster is subdivided iteratively into smaller blocks and pulled into
             arrays for processing. Very large block sizes may use a lot of memory and result in
             an error.
-        overwrite_data (bool): True/False flag if existing data in nodes_fc can be overwritten.
+        overwrite_data (bool): True/False flag if existing data in nodes_fc can be overwritten. To force
+            an update for specific nodes, set ELEVATION or Z_NODE to NULL or -9999. Both fields will be
+            recalculated. To force a gradient update, set GRADIENT to NULL or -9999. Elevation and gradient
+            updates are independent. For shapefiles, use 0 as a NULL.
 
     Outputs:
         nodes_fc: New fields ELEVATION and GRADIENT are added into nodes_fc.
@@ -272,8 +272,8 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
         # Check to make sure the raster and input
         # points are in the same projection.
         if not crs_equal(nodes_fc, z_raster):
-            raise ValueError("Input points and elevation raster do not have the " +
-                     "same projection. Please reproject your data.")
+            raise ValueError("Step 3: Input stream nodes and elevation raster do not have the " +
+                             "same projection. Please reproject your data.")
 
         # Get the units conversion factor
         con_z_to_m = from_z_units_to_meters_con(z_units)
@@ -307,7 +307,9 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
         # read the data into a dictionary
         addFields = ["ELEVATION", "Z_NODE"]
         nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
-        if len(nodeDict) != 0:
+        n_nodes_elev = len(nodeDict)
+
+        if n_nodes_elev != 0:
 
             # Get a list of the nodes, sort them
             nodes = list(nodeDict.keys())
@@ -322,7 +324,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 nodes_in_block = block_nodes[p]
                 nodes_in_block.sort()
 
-                message("Processing block {0} of {1}".format(p + 1, len(block_extents)))
+                message("Step 3: Processing block {0} of {1}".format(p + 1, len(block_extents)))
 
                 z_list = sample_raster(block, nodes_in_block, z_raster, cellcoords, con_z_to_m)
 
@@ -339,9 +341,6 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 del z_list
                 gc.collect()
 
-        else:
-            message("The elevation field checked in the input point feature class " +
-                    "have existing data. Advancing to gradient processing")
         del(nodeDict)
 
         # Start on gradients
@@ -350,7 +349,8 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
         addFields = ["GRADIENT"]
         fields = ["STREAM_ID", "STREAM_KM", "LENGTH", "ELEVATION", "GRADIENT"]
         nodeDict = read_fc(nodes_fc=nodes_fc, fields=fields)
-        n_nodes = len(nodeDict)
+
+        n_nodes_grad = len(nodeDict)
         nodes_to_query = []
 
         # Group nodes by STREAM_ID for gradient calculation
@@ -360,7 +360,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             stream_groups[streamID].append(nodeID)
 
         for n, streamID in enumerate(stream_groups):
-            message("Calculating gradients stream {0} of {1}".format(n + 1, len(stream_groups)))
+            message("Step 3: Calculating gradients stream {0} of {1}".format(n + 1, len(stream_groups)))
 
             # Sort nodes within stream by STREAM_KM descending (upstream to downstream)
             stream_nodes = sorted(stream_groups[streamID],
@@ -375,20 +375,24 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
 
             for i, nodeID in enumerate(stream_nodes):
                 val = nodeDict[nodeID].get("GRADIENT")
-                if overwrite_data or val is None or val < -9998 or val != val:
+                if overwrite_data or val is None or val < -9998 or np.isnan(val):
                     nodeDict[nodeID]["GRADIENT"] = gradientList[i]
                     nodes_to_query.append(nodeID)
 
         if nodes_to_query:
-            message("Updating input nodes feature class")
+            message("Step 3: Updating input nodes feature class")
             update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
+
+        elif n_nodes_elev == 0:
+            warning("Step 3: [WARNING] The fields checked in the stream nodes feature class " +
+                    "already contain data. No updates were made.")
 
         endTime = time.time()
         gc.collect()
 
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
-        mspernode = timedelta(seconds=(endTime - startTime) / n_nodes).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        mspernode = timedelta(seconds=(endTime - startTime) / n_nodes_grad ).microseconds
+        message("Step 3: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         tbinfo = traceback.format_exc()
