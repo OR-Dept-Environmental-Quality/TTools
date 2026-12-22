@@ -16,32 +16,19 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     """Reads the input point feature class and returns the
     NODE_ID and X/Y coordinates as a dictionary"""
 
-    nodeDict = read_fc(nodes_fc)
+    nodeDict = read_fc(nodes_fc, addFields)
 
-    if "GRADIENT" in addFields:
-        # Check to see if the 1st field exists if yes add it to
-        # the cursorfields to be retrieved.
-        check_field = addFields[0]
-    else:
-        # Check to see if the last field exists if yes add it.
-        # Grabs last field because often the first field, emergent, is zero
-        check_field = addFields[len(addFields)-1]
-
-    first_node = next(iter(nodeDict.values()))
-
-    if not overwrite_data and check_field in first_node:
+    if not overwrite_data:
+        is_shp = str(nodes_fc).lower().endswith(".shp")
         filtered = {}
-        for nodeID in nodeDict:
-            val = nodeDict[nodeID].get(check_field)
-            if "GRADIENT" in addFields:
-                # 0 is a valid gradient value, don't treat as null
-                if val is None or val < -9998:
-                    filtered[nodeID] = nodeDict[nodeID]
-            else:
+        for nodeID, node in nodeDict.items():
+            for field in addFields:
+                val = node.get(field)
                 # if the data is null or zero (0 = default for shapefile),
                 # it is retrieved and will be overwritten.
-                if val is None or val == 0 or val < -9998:
-                    filtered[nodeID] = nodeDict[nodeID]
+                if val is None or val < -9998 or val != val or (is_shp and val == 0):
+                    filtered[nodeID] = node
+                    break
         nodeDict = filtered
 
     if "GRADIENT" in addFields and len(nodeDict) == 0:
@@ -325,15 +312,12 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             # Get a list of the nodes, sort them
             nodes = list(nodeDict.keys())
             nodes.sort()
-            n_nodes = len(nodes)
 
             # Build the block list
             block_extents, block_nodes = create_block_list(nodeDict, nodes, block_size, buffer)
 
             # Iterate through each block, calculate sample coordinates,
             # convert raster to array, sample the raster
-            total_samples = 0
-
             for p, block in enumerate(block_extents):
                 nodes_in_block = block_nodes[p]
                 nodes_in_block.sort()
@@ -352,7 +336,6 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 # Write the elevation data to the TTools point feature class
                 update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
 
-                total_samples = total_samples + len(z_list)
                 del z_list
                 gc.collect()
 
@@ -365,7 +348,9 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
 
         # read the data into a dictionary
         addFields = ["GRADIENT"]
-        nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
+        fields = ["STREAM_ID", "STREAM_KM", "LENGTH", "ELEVATION", "GRADIENT"]
+        nodeDict = read_fc(nodes_fc=nodes_fc, fields=fields)
+        n_nodes = len(nodeDict)
         nodes_to_query = []
 
         # Group nodes by STREAM_ID for gradient calculation
@@ -389,11 +374,14 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             gradientList = calculate_gradient(z_list, len_list, smooth_flag)
 
             for i, nodeID in enumerate(stream_nodes):
-                nodeDict[nodeID]["GRADIENT"] = gradientList[i]
-                nodes_to_query.append(nodeID)
+                val = nodeDict[nodeID].get("GRADIENT")
+                if overwrite_data or val is None or val < -9998 or val != val:
+                    nodeDict[nodeID]["GRADIENT"] = gradientList[i]
+                    nodes_to_query.append(nodeID)
 
-        message("Updating input nodes feature class")
-        update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
+        if nodes_to_query:
+            message("Updating input nodes feature class")
+            update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
 
         endTime = time.time()
         gc.collect()
