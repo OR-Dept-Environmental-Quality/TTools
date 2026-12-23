@@ -318,7 +318,10 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
             "or pass layer_name='my_layer'."
         )
 
-    kwargs = {"driver": driver}
+    kwargs = {"driver": driver,
+              "geometry_type": "Point",
+              "crs": gdf.crs.to_wkt()}
+
     if layer_name:
         kwargs["layer"] = layer_name
 
@@ -331,7 +334,8 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
 
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
-    gdf.to_file(file_path, engine="pyogrio", index=False, **kwargs)
+
+    pyogrio.write_arrow(gdf.to_arrow(index=False), file_path, **kwargs)
 
 
 def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
@@ -402,14 +406,16 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
 
     # Write back
     driver = _get_driver(file_path)
-    kwargs = {"driver": driver}
+    kwargs = {"driver": driver,
+              "geometry_type": "Point",
+              "crs": gdf.crs.to_wkt()}
     if layer_name:
         kwargs["layer"] = layer_name
 
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
 
-    gdf.to_file(file_path, engine="pyogrio", index=False, **kwargs)
+    pyogrio.write_arrow(gdf.to_arrow(index=False), file_path, **kwargs)
 
 
 def update_sample_fc_open(point_list, sample_fc, fields_to_update,
@@ -453,7 +459,9 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
         new_gdf = pd.concat([existing_gdf, new_gdf], ignore_index=True)
 
     driver = _get_driver(file_path)
-    kwargs = {"driver": driver}
+    kwargs = {"driver": driver,
+              "geometry_type": "Point",
+              "crs": new_gdf.crs.to_wkt()}
     if layer_name:
         kwargs["layer"] = layer_name
 
@@ -467,7 +475,7 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
     if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in new_gdf.dtypes):
         kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
 
-    new_gdf.to_file(file_path, engine="pyogrio", index=False, **kwargs)
+    pyogrio.write_arrow(new_gdf.to_arrow(index=False), file_path, **kwargs)
 
 
 # ---------------------------------------------------------------------------
