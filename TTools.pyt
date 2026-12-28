@@ -673,7 +673,7 @@ class SampleLandcoverStarPattern(object):
         z_units = parameters[9].valueAsText
         lc_point_fc = parameters[10].valueAsText
         block_size = float(parameters[11].value)
-        round_digits = int(parameters[12].value)
+        round_digits = parameters[12].value
         overwrite_data = bool(parameters[13].value)
 
         try:
