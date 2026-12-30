@@ -9,9 +9,10 @@ from math import ceil
 from collections import defaultdict
 
 import arcpy
+import numpy as np
 
 from ttools.utils import (from_meters_con, from_z_units_to_meters_con, coord_to_array,
-                          message, read_fc, update_fc, get_raster_info,
+                          message, warning, read_fc, update_fc, get_raster_info,
                           raster_to_array)
 
 
@@ -19,37 +20,20 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     """Reads the input point feature class and returns the
     NODE_ID and X/Y coordinates as a dictionary"""
 
-    nodeDict = read_fc(nodes_fc)
+    nodeDict = read_fc(nodes_fc, addFields)
 
-    if "GRADIENT" in addFields:
-        # Check to see if the 1st field exists if yes add it to
-        # the cursorfields to be retrieved.
-        check_field = addFields[0]
-    else:
-        # Check to see if the last field exists if yes add it.
-        # Grabs last field because often the first field, emergent, is zero
-        check_field = addFields[len(addFields)-1]
-
-    first_node = next(iter(nodeDict.values()))
-
-    if not overwrite_data and check_field in first_node:
+    if not overwrite_data:
+        is_shp = str(nodes_fc).lower().endswith(".shp")
         filtered = {}
-        for nodeID in nodeDict:
-            val = nodeDict[nodeID].get(check_field)
-            if "GRADIENT" in addFields:
-                # 0 is a valid gradient value, don't treat as null
-                if val is None or val < -9998:
-                    filtered[nodeID] = nodeDict[nodeID]
-            else:
-                # if the data is null or zero (0 = default for shapefile),
+        for nodeID, node in nodeDict.items():
+            for field in addFields:
+                val = node.get(field)
+                # If the value is null or zero (0 = default for shapefile),
                 # it is retrieved and will be overwritten.
-                if val is None or val == 0 or val < -9998:
-                    filtered[nodeID] = nodeDict[nodeID]
+                if val is None or val < -9998 or np.isnan(val) or (is_shp and val == 0):
+                    filtered[nodeID] = node
+                    break
         nodeDict = filtered
-
-    if "GRADIENT" in addFields and len(nodeDict) == 0:
-        raise ValueError("The gradient field checked in the input point feature class "+
-                 "have existing data. There is nothing to process. Exiting")
 
     return nodeDict
 
@@ -327,20 +311,19 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
         # read the data into a dictionary
         addFields = ["ELEVATION", "Z_NODE"]
         nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
-        if len(nodeDict) != 0:
+        n_nodes_elev = len(nodeDict)
+
+        if n_nodes_elev != 0:
 
             # Get a list of the nodes, sort them
             nodes = list(nodeDict.keys())
             nodes.sort()
-            n_nodes = len(nodes)
 
             # Build the block list
             block_extents, block_nodes = create_block_list(nodeDict, nodes, block_size, buffer)
 
             # Iterate through each block, calculate sample coordinates,
             # convert raster to array, sample the raster
-            total_samples = 0
-
             for p, block in enumerate(block_extents):
                 nodes_in_block = block_nodes[p]
                 nodes_in_block.sort()
@@ -360,7 +343,6 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 message("Updating input nodes feature class")
                 update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
 
-                total_samples = total_samples + len(z_list)
                 del z_list
                 gc.collect()
 
@@ -373,7 +355,10 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
 
         # read the data into a dictionary
         addFields = ["GRADIENT"]
-        nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
+        fields = ["STREAM_ID", "STREAM_KM", "LENGTH", "ELEVATION", "GRADIENT"]
+        nodeDict = read_fc(nodes_fc=nodes_fc, addFields=fields)
+
+        n_nodes_grad = len(nodeDict)
         nodes_to_query = []
 
         # Group nodes by STREAM_ID for gradient calculation
@@ -393,21 +378,31 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             z_list = [nodeDict[nodeID]["ELEVATION"] for nodeID in stream_nodes]
             len_list = [nodeDict[nodeID]["LENGTH"] for nodeID in stream_nodes]
 
-            # Calculate Gradient
+            # Calculate Gradient using all nodes
             gradientList = calculate_gradient(z_list, len_list, smooth_flag)
 
+            # Only add gradients to the nodes that need updating
             for i, nodeID in enumerate(stream_nodes):
-                nodeDict[nodeID]["GRADIENT"] = gradientList[i]
-                nodes_to_query.append(nodeID)
+                val = nodeDict[nodeID].get("GRADIENT")
+                # 0 is a valid gradient so it's not overwritten
+                if overwrite_data or val is None or val < -9998 or np.isnan(val):
+                    nodeDict[nodeID]["GRADIENT"] = gradientList[i]
+                    nodes_to_query.append(nodeID)
 
-        message("Updating input nodes feature class")
-        update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
+        if nodes_to_query:
+            message("Updating input nodes feature class")
+            update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
+
+
+        elif n_nodes_elev != 0:
+            warning("Step 3: [WARNING] The fields checked in the stream nodes feature class " +
+                    "already contain data. No updates were made.")
 
         endTime = time.time()
         gc.collect()
 
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
-        mspernode = timedelta(seconds=(endTime - startTime) / n_nodes).microseconds
+        mspernode = timedelta(seconds=(endTime - startTime) / n_nodes_grad).microseconds
         message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
