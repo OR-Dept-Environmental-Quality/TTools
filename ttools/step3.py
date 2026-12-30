@@ -330,8 +330,8 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
 
                 # Update the node fc
                 for row in z_list:
-                    nodeDict[row[0]]["ELEVATION"] = row[3]
-                    nodeDict[row[0]]["Z_NODE"] = row[4]
+                    nodeDict[row[0]]["ELEVATION"] = float(row[3])
+                    nodeDict[row[0]]["Z_NODE"] = float(row[4])
 
                 nodes_to_query = [row[0] for row in z_list]
 

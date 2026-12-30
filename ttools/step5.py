@@ -618,6 +618,11 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
                 # Update the node dict
                 for row in lc_point_list:
                     val = row[11 + t]
+
+                    if type == "ELE":
+                        val = float(val)
+                        row[11 + t] = val
+
                     if round_val and val != -9999:
                         val = float(Decimal(str(val)).quantize(round_scale, rounding=ROUND_HALF_UP))
                         row[11 + t] = val
