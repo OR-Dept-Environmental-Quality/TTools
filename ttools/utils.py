@@ -5,6 +5,7 @@ These functions were duplicated across multiple TTools scripts
 and are consolidated here.
 """
 
+import sys
 from math import ceil
 import arcpy
 
@@ -22,7 +23,7 @@ def warning(msg):
     try:
         arcpy.AddWarning(msg)
     except Exception:
-        print(msg)
+        print(msg, file=sys.stderr, flush=True)
 
 
 # -----------------------------------------------------------------------
