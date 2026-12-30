@@ -4,6 +4,7 @@ These methods are called by geo_package.py when use_arcpy is False (the default)
 """
 
 import os
+import xml.etree.ElementTree as ET
 from math import radians, sin, cos
 
 import numpy as np
@@ -134,32 +135,49 @@ def _open_raster(raster_path):
 def get_crs_open(path):
     """Get the CRS from a vector or raster file.
 
+    XY precision properties are included for vector features in a geodatabase.
+
     Parameters:
         path (str): Path to the file.
 
     Returns:
-        CRS: The coordinate reference system.
+        CRS: The coordinate reference system. For vector features
+        in a geodatabase, a xy_properties attribute is included that
+        contains a dictionary of coordinate precision properties
+        {XOrigin:, YOrigin:, XYScale:, XYTolerance:}. For non geodatabase
+        vector formats, the dictionary is empty. Rasters do not have a
+        xy_properties attribute.
     """
-    gdb_path, layer_name = _get_fc_path(path)
+    file_path, layer_name = _get_fc_path(path)
 
     # Try as vector first
     try:
         if layer_name:
-            gdf = gpd.read_file(gdb_path, layer=layer_name, rows=0)
+            gdf = gpd.read_file(file_path, layer=layer_name, rows=0)
         else:
             gdf = gpd.read_file(path, rows=0)
-        return CRS(gdf.crs)
-    except Exception:
-        pass
 
-    # Try as raster
-    try:
-        with _open_raster(path) as src:
-            return CRS(src.crs)
-    except Exception:
-        pass
+        proj = CRS(gdf.crs)
 
-    raise ValueError(f"Could not determine CRS from: {path}")
+    except Exception:
+        # Try as raster
+        try:
+            with _open_raster(path) as src:
+                return CRS(src.crs)
+        except Exception:
+            raise ValueError(f"Could not determine CRS from: {path}")
+
+    proj.xy_properties = {}
+
+    # Get the coordinate precision properties for features in a geodatabase
+    if layer_name and file_path.lower().endswith(".gdb"):
+        xml = pyogrio.read_dataframe(file_path, sql=f"GetLayerDefinition {layer_name}", read_geometry=False)
+        root = ET.fromstring(xml.iloc[0, 0])
+        spatial_ref = root.find("SpatialReference")
+        properties = ["XOrigin", "YOrigin", "XYScale", "XYTolerance"]
+        proj.xy_properties = {key.upper(): spatial_ref.findtext(key) for key in properties}
+
+    return proj
 
 
 def crs_equal_open(fc1, fc2):
@@ -318,13 +336,6 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
             "or pass layer_name='my_layer'."
         )
 
-    kwargs = {"driver": driver,
-              "geometry_type": "Point",
-              "crs": gdf.crs.to_wkt()}
-
-    if layer_name:
-        kwargs["layer"] = layer_name
-
     field_types = field_types or {}
 
     for field in ["NODE_ID"] + addFields:
@@ -332,10 +343,15 @@ def write_fc_open(nodeDict, nodes_fc, addFields, proj, field_types=None):
         if field_type != gdf[field].dtype:
             gdf[field] = gdf[field].astype(field_type)
 
-    if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
-        kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
+    layer_options = {}
 
-    pyogrio.write_arrow(gdf.to_arrow(index=False), file_path, **kwargs)
+    if driver == "OpenFileGDB":
+        layer_options = proj.xy_properties.copy()
+        if any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
+            layer_options["TARGET_ARCGIS_VERSION"] = "ARCGIS_PRO_3_2_OR_LATER"
+
+    pyogrio.write_arrow(gdf.to_arrow(index=False), path=file_path, layer=layer_name, driver=driver,
+                        geometry_type="Point", crs=gdf.crs.to_wkt(), layer_options=layer_options)
 
 
 def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
@@ -354,7 +370,7 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
     """
     file_path, layer_name = _get_fc_path(nodes_fc)
 
-    gdf = gpd.read_file(file_path, layer=layer_name, engine="pyogrio",
+    gdf = gpd.read_file(filename=file_path, layer=layer_name, engine="pyogrio",
                         use_arrow = True, arrow_to_pandas_kwargs={"types_mapper": DTYPE_MAP.get})
 
     # Add fields if they don't exist and apply the field types
@@ -406,16 +422,16 @@ def update_fc_open(nodeDict, nodes_fc, addFields, nodes_to_query=None):
 
     # Write back
     driver = _get_driver(file_path)
-    kwargs = {"driver": driver,
-              "geometry_type": "Point",
-              "crs": gdf.crs.to_wkt()}
-    if layer_name:
-        kwargs["layer"] = layer_name
 
-    if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
-        kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
+    layer_options = {}
 
-    pyogrio.write_arrow(gdf.to_arrow(index=False), file_path, **kwargs)
+    if driver == "OpenFileGDB":
+        layer_options = get_crs_open(nodes_fc).xy_properties
+        if any(dtype.name in ("int64", "Int64") for dtype in gdf.dtypes):
+            layer_options["TARGET_ARCGIS_VERSION"] = "ARCGIS_PRO_3_2_OR_LATER"
+
+    pyogrio.write_arrow(gdf.to_arrow(index=False), path=file_path, layer=layer_name, driver=driver,
+                        geometry_type="Point", crs=gdf.crs.to_wkt(), layer_options=layer_options)
 
 
 def update_sample_fc_open(point_list, sample_fc, fields_to_update,
@@ -449,7 +465,7 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
 
     # If not overwriting and the file exists, merge with existing data
     if not overwrite_data and fc_exists_open(sample_fc):
-        existing_gdf = gpd.read_file(file_path, layer=layer_name, engine="pyogrio",
+        existing_gdf = gpd.read_file(filename=file_path, layer=layer_name, engine="pyogrio",
                                      use_arrow = True, arrow_to_pandas_kwargs={"types_mapper": DTYPE_MAP.get})
 
         # Remove rows for nodes being updated
@@ -459,11 +475,6 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
         new_gdf = pd.concat([existing_gdf, new_gdf], ignore_index=True)
 
     driver = _get_driver(file_path)
-    kwargs = {"driver": driver,
-              "geometry_type": "Point",
-              "crs": new_gdf.crs.to_wkt()}
-    if layer_name:
-        kwargs["layer"] = layer_name
 
     field_types = field_types or {}
     # Use the type in field_types or default FIELD_TYPES.
@@ -472,10 +483,15 @@ def update_sample_fc_open(point_list, sample_fc, fields_to_update,
         if field_type != new_gdf[field].dtype:
             new_gdf[field] = new_gdf[field].astype(field_type)
 
-    if driver == "OpenFileGDB" and any(dtype.name in ("int64", "Int64") for dtype in new_gdf.dtypes):
-        kwargs["layer_options"] = {"TARGET_ARCGIS_VERSION": "ARCGIS_PRO_3_2_OR_LATER"}
+    layer_options = {}
 
-    pyogrio.write_arrow(new_gdf.to_arrow(index=False), file_path, **kwargs)
+    if driver == "OpenFileGDB":
+        layer_options = proj.xy_properties.copy()
+        if any(dtype.name in ("int64", "Int64") for dtype in new_gdf.dtypes):
+            layer_options["TARGET_ARCGIS_VERSION"] = "ARCGIS_PRO_3_2_OR_LATER"
+
+    pyogrio.write_arrow(new_gdf.to_arrow(index=False), path=file_path, layer=layer_name, driver=driver,
+                        geometry_type="Point", crs=new_gdf.crs.to_wkt(), layer_options=layer_options)
 
 
 # ---------------------------------------------------------------------------
