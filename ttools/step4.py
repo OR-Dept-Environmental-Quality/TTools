@@ -36,11 +36,9 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     for f in arcpy.ListFields(nodes_fc):
         existingFields.append(f.name)
 
-    # Check to see if the 1st field exists if yes add it.
-    check_field = addFields[0]
-
-    if overwrite_data is False and check_field in existingFields:
-        incursorFields.append(check_field)
+    if overwrite_data is False and all(field in existingFields for field in addFields):
+        incursorFields.append(addFields)
+        is_shp = str(nodes_fc).lower().endswith(".shp")
     else:
         overwrite_data = True
 
@@ -60,7 +58,7 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
             for row in Inrows:
                 # if the data is null or zero (0 = default for shapefile),
                 # it is retrieved and will be overwritten.
-                if row[5] is None or row[5] == 0 or row[5] < -9998:
+                if any(val is None or val < -9998 or np.isnan(val) or (is_shp and val == 0) for val in row[5:]):
                     nodeDict[row[0]] = {}
                     nodeDict[row[0]]["STREAM_ID"] = row[1]
                     nodeDict[row[0]]["Z_NODE"] = row[2]

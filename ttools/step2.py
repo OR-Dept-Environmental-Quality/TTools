@@ -8,6 +8,7 @@ from datetime import timedelta
 from math import ceil
 
 import arcpy
+import numpy as np
 
 from ttools.utils import to_meters_con, message, warning, read_fc, update_fc
 
@@ -51,18 +52,19 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     first_node = next(iter(nodeDict.values()))
 
     if not overwrite_data and check_field in first_node:
+        is_shp = str(nodes_fc).lower().endswith(".shp")
         # if the data is null or zero (0 = default for shapefile),
         # it is retrieved and will be overwritten.
         filtered = {}
         for nodeID in nodeDict:
             val = nodeDict[nodeID].get(check_field)
-            if val is None or val == 0 or val < -9998:
+            if val is None or val == 0 or val < -9998 or np.isnan(val) or (is_shp and val == 0):
                 filtered[nodeID] = nodeDict[nodeID]
         nodeDict = filtered
 
     if len(nodeDict) == 0:
-        raise ValueError("The fields checked in the input point feature class " +
-                 "have existing data. There is nothing to process. Exiting")
+        warning("The fields checked in the input point feature class " +
+                "have existing data. There is nothing to process.")
 
     return nodeDict
 
@@ -130,6 +132,12 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
 
         # Read the feature class data into a dictionary
         nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
+
+        if len(nodeDict) == 0:
+            endTime = time.time()
+            elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
+            message(f"Step 2: Complete in {elapsedmin} minutes.")
+            return
 
         # Read each of the bank polylines into geometry objects
         rb_geom = read_polyline_geometry(rb_fc, proj_rb)
