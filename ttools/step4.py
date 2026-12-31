@@ -13,7 +13,7 @@ import arcpy
 
 from ttools.utils import (to_meters_con, from_meters_con,
                           from_z_units_to_meters_con,
-                          message, update_fc, get_raster_info,
+                          message, warning, update_fc, get_raster_info,
                           raster_to_array)
 
 
@@ -26,7 +26,7 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
     """Reads the input point feature class and returns the STREAM_ID,
     NODE_ID, and X/Y coordinates as a dictionary"""
 
-    message("Reading nodes feature class")
+    message("Step 4: Reading nodes feature class")
 
     nodeDict = {}
     incursorFields = ["NODE_ID", "STREAM_ID", "Z_NODE", "SHAPE@X", "SHAPE@Y"]
@@ -65,10 +65,6 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
                     nodeDict[row[0]]["POINT_X"] = row[3]
                     nodeDict[row[0]]["POINT_Y"] = row[4]
 
-    if len(nodeDict) == 0:
-        raise ValueError("The fields checked in the input point feature class " +
-                 "have existing data. There is nothing to process. Exiting")
-
     return nodeDict
 
 
@@ -93,7 +89,7 @@ def update_topo_fc(topo_list, topo_fc, nodes_fc, nodes_to_update, overwrite_data
         sid_scale = arcpy.ListFields(nodes_fc, "STREAM_ID")[0].scale
         sid_length = arcpy.ListFields(nodes_fc, "STREAM_ID")[0].length
 
-        # Add attribute fields # TODO add dictionary of field types
+        # Add attribute fields
         # so they aren't all double
         for f in cursorfields:
             if f == "STREAM_ID":
@@ -169,7 +165,7 @@ def create_blocks(nodeDict, block_size, searchDistance_max, buffer, azimuths):
     and the other containing the start and stop distances for each
     topo line that is within the block extent."""
 
-    message("Preparing blocks and topo sampling")
+    message("Step 4: Preparing blocks and topo sampling")
 
     # Create a dictionary to lookup which nodesIDs can be updated after
     # the block has been sampled.
@@ -625,8 +621,8 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
         # Check to make sure the raster and input
         # points are in the same projection.
         if proj.name != proj_ele.name:
-            raise ValueError("Input points and elevation raster do not have the " +
-                     "same projection. Please reproject your data.")
+            raise ValueError("Step 4: Input stream nodes and elevation raster do not have the " +
+                             "same projection. Please reproject your data.")
 
         # Get the units conversion factors
         con_z_to_m = from_z_units_to_meters_con(z_units)
@@ -687,6 +683,14 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
         # Read the feature class data into a dictionary
         nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
 
+        if len(nodeDict) == 0:
+            warning("Step 4: The fields checked in the stream nodes feature class already contain data. " +
+                    "No updates were made.")
+            endTime = time.time()
+            elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
+            message(f"Step 4: Complete in {elapsedmin} minutes.")
+            return
+
         # Build the blockDict
         blockDict = create_blocks(nodeDict, block_size, searchDistance_max,
                                   x_cellsize, azimuths)
@@ -703,7 +707,7 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
             block_samples = blockDict[blockID]["samples"]
             block_samples.sort()
 
-            message("Processing block {0} of {1}".format(p + 1, len(blockIDs)))
+            message("Step 4: Processing block {0} of {1}".format(p + 1, len(blockIDs)))
 
             # calculate coordinates along the
             # portion of the topo line in the block,
@@ -765,7 +769,7 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
         endTime = time.time()
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspernode = timedelta(seconds=(endTime - startTime) / len(nodeDict.keys())).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        message("Step 4: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         tbinfo = traceback.format_exc()

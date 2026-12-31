@@ -78,10 +78,6 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
                 filtered[nodeID] = nodeDict[nodeID]
         nodeDict = filtered
 
-    if len(nodeDict) == 0:
-        warning("The fields checked in the input point feature class " +
-                "have existing data. There is nothing to process.")
-
     return nodeDict
 
 
@@ -134,12 +130,12 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
         # Check to make sure the rb_fc/lb_fc and input points are
         # in the same projection.
         if proj_nodes.name != proj_rb.name:
-            raise ValueError("Input points and right bank feature class do not have " +
-                     "the same projection. Please reproject your data.")
+            raise ValueError("Step 2: Input stream nodes and right bank feature class do not have " +
+                             "the same projection. Please reproject your data.")
 
         if proj_nodes.name != proj_lb.name:
-            raise ValueError("Input points and left bank feature class do not have " +
-                     "the same projection. Please reproject your data.")
+            raise ValueError("Step 2: Input stream nodes and left bank feature class do not have " +
+                             "the same projection. Please reproject your data.")
 
         con_to_m = to_meters_con(nodes_fc)
 
@@ -168,7 +164,7 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
         ten_percent = max(1, len(nodes) // 10)
         for n, nodeID in enumerate(nodes):
             if n > 0 and n % ten_percent == 0:
-                message("Processed {0}% of nodes.".format(int(n / len(nodes) * 100)))
+                message("Step 2: Processed {0}% of nodes.".format(int(n / len(nodes) * 100)))
             node_x = float(nodeDict[nodeID]["POINT_X"])
             node_y = float(nodeDict[nodeID]["POINT_Y"])
             aspect = float(nodeDict[nodeID]["ASPECT"])
@@ -190,16 +186,16 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
                                              out_dis, proj_nodes)
 
             if not lb_intersect:
-                warning(f"Warning: There is not a left bank polyline 90 degrees perpendicular to the aspect at Node ID {nodeID}.")
+                warning(f"Step 2: There is not a left bank polyline 90 degrees perpendicular to the aspect at Node ID {nodeID}.")
 
             if not rb_intersect:
-                warning(f"Warning: There is not a right bank polyline 90 degrees perpendicular to the aspect at Node ID {nodeID}.")
+                warning(f"Step 2: There is not a right bank polyline 90 degrees perpendicular to the aspect at Node ID {nodeID}.")
 
             nodeDict[nodeID]["CHANWIDTH"] = (lb_distance + rb_distance) * con_to_m
             nodeDict[nodeID]["LEFT"] = lb_distance * con_to_m
             nodeDict[nodeID]["RIGHT"] = rb_distance * con_to_m
 
-        message("Updating input nodes feature class")
+        message("Step 2: Updating input nodes feature class")
         update_fc(nodeDict, nodes_fc, addFields)
 
         gc.collect()
@@ -207,7 +203,7 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
         endTime = time.time()
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspernode = timedelta(seconds=(endTime - startTime) / len(nodes)).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        message("Step 2: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         tbinfo = traceback.format_exc()

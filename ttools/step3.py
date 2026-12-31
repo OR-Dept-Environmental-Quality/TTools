@@ -44,7 +44,7 @@ def create_block_list(nodeDict, nodes, block_size, buffer):
     and the other containing the stream and node IDs within each
     block extent."""
 
-    message("Calculating block extents")
+    message("Step 3: Calculating block extents")
     x_coord_list = [nodeDict[nodeID]["POINT_X"] for nodeID in nodes]
     y_coord_list = [nodeDict[nodeID]["POINT_Y"] for nodeID in nodes]
 
@@ -289,8 +289,8 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
         # Check to make sure the raster and input
         # points are in the same projection.
         if proj.name != proj_ele.name:
-            raise ValueError("Input points and elevation raster do not have the " +
-                     "same projection. Please reproject your data.")
+            raise ValueError("Step 3: Input stream nodes and elevation raster do not have the " +
+                             "same projection. Please reproject your data.")
 
         # Get the units conversion factor
         con_z_to_m = from_z_units_to_meters_con(z_units)
@@ -341,7 +341,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 nodes_in_block = block_nodes[p]
                 nodes_in_block.sort()
 
-                message("Processing block {0} of {1}".format(p + 1, len(block_extents)))
+                message("Step 3: Processing block {0} of {1}".format(p + 1, len(block_extents)))
 
                 z_list = sample_raster(block, nodes_in_block, z_raster, cellcoords, con_z_to_m)
 
@@ -353,15 +353,11 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                 nodes_to_query = [row[0] for row in z_list]
 
                 # Write the elevation data to the TTools point feature class
-                message("Updating input nodes feature class")
                 update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
 
                 del z_list
                 gc.collect()
 
-        else:
-            message("The elevation field checked in the input point feature class " +
-                    "have existing data. Advancing to gradient processing")
         del(nodeDict)
 
         # Start on gradients
@@ -381,7 +377,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             stream_groups[streamID].append(nodeID)
 
         for n, streamID in enumerate(stream_groups):
-            message("Calculating gradients stream {0} of {1}".format(n + 1, len(stream_groups)))
+            message("Step 3: Calculating gradients stream {0} of {1}".format(n + 1, len(stream_groups)))
 
             # Sort nodes within stream by STREAM_KM descending (upstream to downstream)
             stream_nodes = sorted(stream_groups[streamID],
@@ -403,7 +399,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
                     nodes_to_query.append(nodeID)
 
         if nodes_to_query:
-            message("Updating input nodes feature class")
+            message("Step 3: Updating input nodes feature class")
             update_fc(nodeDict, nodes_fc, addFields, nodes_to_query)
 
 
@@ -416,7 +412,7 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
 
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspernode = timedelta(seconds=(endTime - startTime) / n_nodes_grad).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        message("Step 3: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         tbinfo = traceback.format_exc()

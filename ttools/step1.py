@@ -35,15 +35,14 @@ def create_node_list(streamline_fc, sid_field, node_dx, checkDirection, z_raster
     # Check for duplicate stream IDs
     dups = list(set([i for i in sid_list if sid_list.count(i) > 1]))
     if dups:
-        raise ValueError("There are duplicate stream IDs in your input stream" +
-                 "feature class." +
-                 "\nHere are the duplicates:  \n" +
-                 "{0}".format(dups))
+        raise ValueError("Step 1: There are duplicate stream IDs in your input stream feature class." +
+                         "\nHere are the duplicates:  \n" +
+                         "{0}".format(dups))
 
     # Now create the nodes. I'm pulling the fc data twice because on
     # speed tests it is faster compared to saving all the incursorFields
     # to a list and iterating over the list
-    message("Creating Nodes")
+    message("Step 1: Creating Nodes")
     with arcpy.da.SearchCursor(streamline_fc, incursorFields, "", proj) as Inrows:
         for row in Inrows:
             lineLength = row[1]  # These units are in the units of projection
@@ -107,7 +106,7 @@ def create_node_list(streamline_fc, sid_field, node_dx, checkDirection, z_raster
 def create_nodes_fc(nodeList, nodes_fc, streamline_fc, sid_field, proj):
     """Create the output point feature class using
     the data from the nodes list"""
-    message("Exporting Data")
+    message("Step 1: Exporting Data")
 
     # Determine Stream ID field properties
     sid_type = arcpy.ListFields(streamline_fc, sid_field)[0].type
@@ -179,7 +178,7 @@ def check_stream_direction(stream, z_raster, streamID):
         # do not reverse stream km
         flip = 0
     else:
-        message("Reversing {0}".format(streamID))
+        message("Step 1: Reversing {0}".format(streamID))
         # reversed stream km
         flip = 1
 
@@ -226,24 +225,24 @@ def step1(streamline_fc, sid_field, node_dx, cont_stream_km,
 
         # Check if the output exists
         if arcpy.Exists(nodes_fc):
-            raise ValueError("This output already exists: \n" +
-                     "{0}\n".format(nodes_fc) +
-                     "Please rename your output.")
+            raise ValueError("Step 1: This output already exists: \n" +
+                             "{0}\n".format(nodes_fc) +
+                             "Please rename or delete the stream nodes feature class.")
 
         # Get the spatial projection of the input stream lines
         proj = arcpy.Describe(streamline_fc).spatialReference
 
         if checkDirection is True:
             if z_raster is None:
-                raise ValueError("z_raster must be set when checkDirection is True.")
+                raise ValueError("Step 1: z_raster must be set when checkDirection is True.")
 
             proj_ele = arcpy.Describe(z_raster).spatialReference
 
             # Check to make sure the elevation raster and input
             # streams are in the same projection.
             if proj.name != proj_ele.name:
-                raise ValueError("Input stream line and elevation raster do not have "
-                         "the same projection. Please reproject your data.")
+                raise ValueError("Step 1: Input stream line and elevation raster do not have "
+                                 "the same projection. Please reproject your data.")
 
         # Create the stream nodes and return them as a list
         nodeList = create_node_list(streamline_fc, sid_field, node_dx,
@@ -274,7 +273,7 @@ def step1(streamline_fc, sid_field, node_dx, cont_stream_km,
         endTime = time.time()
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspernode = timedelta(seconds=(endTime - startTime) / len(nodeList)).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
+        message("Step 1: Complete in {0} minutes. {1} microseconds per node".format(elapsedmin, mspernode))
 
     except Exception:
         tbinfo = traceback.format_exc()

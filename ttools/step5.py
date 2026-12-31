@@ -11,7 +11,7 @@ from collections import OrderedDict
 import arcpy
 
 from ttools.utils import (from_meters_con, from_z_units_to_meters_con,
-                          coord_to_array, message, read_fc, update_fc,
+                          coord_to_array, message, warning, read_fc, update_fc,
                           get_raster_info, raster_to_array)
 
 
@@ -38,10 +38,6 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
                     filtered[nodeID] = nodeDict[nodeID]
                     break
         nodeDict = filtered
-
-    if len(nodeDict) == 0:
-        raise ValueError("The fields checked in the input point feature class " +
-                 "have existing data. There is nothing to process. Exiting")
 
     return nodeDict
 
@@ -301,7 +297,7 @@ def create_block_list(nodeDict, nodes, block_size, buffer):
     for each block that will be iteratively extracted to an array
     and the other containing node IDs within each block extent."""
 
-    message("Calculating block extents")
+    message("Step 5: Calculating block extents")
     x_coord_list = [nodeDict[nodeID]["POINT_X"] for nodeID in nodes]
     y_coord_list = [nodeDict[nodeID]["POINT_Y"] for nodeID in nodes]
 
@@ -524,7 +520,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         elif method == "star":
             msg = "Step 5: Sample Landcover - Star Pattern"
         else:
-            raise ValueError("Invalid method. Use 'orthogonal' or 'star'.")
+            raise ValueError("Step 5: Invalid method. Use 'orthogonal' or 'star'.")
         message(msg)
 
         # keeping track of time
@@ -557,12 +553,12 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         # Check to make sure the raster and input
         # points are in the same projection.
         if proj.name != proj_ele.name:
-            raise ValueError("Input points and elevation raster do not have the " +
-                     "same projection. Please reproject your data.")
+            raise ValueError("Step 5: Input stream nodes and elevation raster do not have the " +
+                             "same projection. Please reproject your data.")
 
         if proj_lc is not None and proj_lc.name != proj_ele.name:
-            raise ValueError("The landcover and elevation rasters do not have the " +
-                     "same projection. Please reproject your data.")
+            raise ValueError("Step 5: The landcover and elevation rasters do not have the " +
+                             "same projection. Please reproject your data.")
 
         # Setup the raster dictionary. It is ordered because
         # key list needs to correspond to the order of the attribute fields
@@ -596,6 +592,14 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             # read the node data into the node dictionary
             nodeDict = read_nodes_fc(nodes_fc, overwrite_data, addFields)
 
+        if len(nodeDict) == 0:
+            warning("Step 5: The fields checked in the stream nodes feature class already contain data. " +
+                    "No updates were made.")
+            endTime = time.time()
+            elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
+            message(f"Step 5: Complete in {elapsedmin} minutes.")
+            return
+
         # Get a list of the nodes, sort them
         nodes = list(nodeDict.keys())
         nodes.sort()
@@ -623,7 +627,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         for p, block in enumerate(block_extents):
             nodes_in_block = block_nodes[p]
             nodes_in_block.sort()
-            message("Processing block {0} of {1}".format(p + 1, len(block_extents)))
+            message("Step 5: Processing block {0} of {1}".format(p + 1, len(block_extents)))
 
             # build the landcover sample list
             if method == "orthogonal":
@@ -677,7 +681,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         elapsedmin = ceil(((endTime - startTime) / 60) * 10) / 10
         mspersample = timedelta(seconds=(endTime - startTime) /
                                 total_samples).microseconds
-        message("Process Complete in {0} minutes. {1} microseconds per sample".format(elapsedmin, mspersample))
+        message("Step 5: Complete in {0} minutes. {1} microseconds per sample".format(elapsedmin, mspersample))
 
     except Exception:
         tbinfo = traceback.format_exc()
