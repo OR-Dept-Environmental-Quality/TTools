@@ -538,7 +538,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
         # Determine input spatial units and set unit conversion factors
         proj = arcpy.Describe(nodes_fc).spatialReference
         proj_ele = arcpy.Describe(z_raster).spatialReference
-        proj_lc = arcpy.Describe(lc_raster).spatialReference if lc_raster else None
+        proj_lc = arcpy.Describe(lc_raster).spatialReference
 
         con_from_m = from_meters_con(nodes_fc)
         con_lc_to_m = from_z_units_to_meters_con(lc_units) if lc_units else None
@@ -556,7 +556,7 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             raise ValueError("Step 5: Input stream nodes and elevation raster do not have the " +
                              "same projection. Please reproject your data.")
 
-        if proj_lc is not None and proj_lc.name != proj_ele.name:
+        if proj_lc.name != proj_ele.name:
             raise ValueError("Step 5: The landcover and elevation rasters do not have the " +
                              "same projection. Please reproject your data.")
 
@@ -640,18 +640,14 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
                     transsample_distance, zone_sample, con_from_m)
 
             for t, (type, raster) in enumerate(rasterDict.items()):
-                if raster is None:
-                    for i in range(0, len(lc_point_list)):
-                        lc_point_list[i].append(-9999)
+                if raster == z_raster:
+                    con = con_z_to_m
+                elif raster == lc_raster:
+                    con = con_lc_to_m
                 else:
-                    if raster == z_raster:
-                        con = con_z_to_m
-                    elif raster == lc_raster:
-                        con = con_lc_to_m
-                    else:
-                        con = None
+                    con = None
 
-                    lc_point_list = sample_raster(block, lc_point_list, raster, con)
+                lc_point_list = sample_raster(block, lc_point_list, raster, con)
 
                 # Update the node dict
                 for row in lc_point_list:
