@@ -483,7 +483,10 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
             speed rasters are subdivided iteratively into smaller blocks and pulled into arrays for
             processing. Very large block sizes may use a lot of memory and result in an error.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
-            overwritten.
+            overwritten. When True, any existing step 5 data will be overwritten. When False,
+            only nodes with missing step 5 values will be updated. To force an update for specific nodes set
+            any applicable LC_ field (e.g. LC_T0_S0) to NULL or an empty string (""). All landcover
+            and elevation fields will be resampled for those nodes.
         start_bank (bool): method="orthogonal" only. True/False flag to indicate if the transect
             should start at the stream bank. If False the transect will start at the stream node.
             Normally set to True.
@@ -730,7 +733,10 @@ def step5_star(nodes_fc, trans_count, transsample_count, transsample_distance,
             speed rasters are subdivided iteratively into smaller blocks and pulled into arrays for
             processing. Very large block sizes may use a lot of memory and result in an error.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
-            overwritten.
+            overwritten. When True, any existing step 5 data will be overwritten. When False,
+            only nodes with missing step 5 values will be updated. To force an update for specific nodes set
+            any applicable LC_ field (e.g. LC_T0_S0) to NULL or an empty string (""). All landcover
+            and elevation fields will be resampled for those nodes.
 
     Outputs:
         nodes_fc: New fields are added into nodes_fc with the landcover and elevation values for
@@ -783,7 +789,10 @@ def step5_ortho(nodes_fc, start_bank, transsample_count, transsample_distance,
             speed rasters are subdivided iteratively into smaller blocks and pulled into arrays for
             processing. Very large block sizes may use a lot of memory and result in an error.
         overwrite_data (bool): True/False flag if existing data in nodes_fc and lc_point_fc can be
-            overwritten.
+            overwritten. When True, any existing step 5 data will be overwritten. When False,
+            only nodes with missing step 5 values will be updated. To force an update for specific nodes set
+            any applicable LC_ field (e.g. LC_T0_S0) to NULL or an empty string (""). All landcover
+            and elevation fields will be resampled for those nodes.
 
     Outputs:
         nodes_fc: New fields are added into nodes_fc with the landcover and elevation values for

@@ -64,9 +64,15 @@
             </param>
             <param name="overwrite_data" displayname="Overwrite Existing Elevation/Gradient Fields" type="Required"
                    direction="Input" datatype="Boolean" expression="overwrite_data">
-                <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;DIV&gt;&lt;P&gt;&lt;SPAN STYLE="font-size:16pt"&gt;&lt;SPAN&gt;Checkbox
-                    to indicate if existing elevation and gradient data in the stream nodes feature class can be
-                    overwritten.&lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
+                <dialogReference>&lt;DIV STYLE="text-align:Left;"&gt;&lt;DIV&gt;&lt;P&gt;&lt;SPAN STYLE="font-size:16pt"&gt;&lt;SPAN&gt;
+                    Checkbox to indicate if existing elevation and gradient data in the stream nodes feature class can be
+                    overwritten. To force an update for specific nodes, set ELEVATION or Z_NODE to NULL
+                    or -9999 (0 or -9999 for shapefiles). When unchecked, missing values in either ELEVATION or Z_NODE
+                    will cause both to be resampled and updated. To force a gradient update, set GRADIENT to NULL
+                    or -9999 (-9999 for shapefiles). Updates to elevation and gradient are independent of each other.
+                    If only ELEVATION or Z_NODE have missing values, existing GRADIENT values will not be updated.
+                    If only GRADIENT  values are missing, existing ELEVATION and Z_NODE values will not be updated.
+                    &lt;/SPAN&gt;&lt;/SPAN&gt;&lt;/P&gt;&lt;/DIV&gt;&lt;/DIV&gt;
                 </dialogReference>
             </param>
         </parameters>

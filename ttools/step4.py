@@ -587,8 +587,11 @@ def step4(nodes_fc, topo_directions, searchDistance_max_km, z_raster, z_units,
             processing the z_raster is subdivided iteratively into smaller blocks and pulled into
             arrays for processing. Very large block sizes may use a lot of memory and result in
             an error.
-        overwrite_data (bool): True/False flag if existing data in nodes_fc and topo_fc can be
-            overwritten.
+        overwrite_data (bool): True/False flag if existing data in nodes_fc and topo_fc can be overwritten.
+            When True, any existing step 4 values will be overwritten. When False, only nodes with missing
+            step 4 values  will be updated. To force an update for specific nodes set any applicable TOPO
+            field (e.g. TOPO_E or TOPO01) to NULL or -9999 (0  or -9999 for shapefiles). All topographic
+            directions will be resampled for those nodes.
 
     Outputs:
         nodes_fc: New fields are added into nodes_fc with the maximum topographic shade angles

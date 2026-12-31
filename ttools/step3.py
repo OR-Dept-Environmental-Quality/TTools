@@ -229,8 +229,15 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
           block_size=10, overwrite_data=True):
     """TTools Step 3: Sample Elevation and Gradient
 
-    This script will take an input point feature (from Step 1) and sample the input raster elevation to find the
-    lowest elevation in a user defined search radius and calculate the gradient for each node in the downstream direction.
+    Step 3 will take an input point feature (from Step 1) and sample the input raster elevation to find the
+    lowest elevation in a user defined search radius and calculate the gradient for each node in the downstream
+    direction. Three new fields are generated: ELEVATION, Z_NODE, and GRADIENT.
+
+    Z_NODE is the elevation at the node coordinate. ELEVATION is the lowest elevation within a search area
+    defined by the searchCells parameter. GRADIENT is calculated as the change in elevation between nodes divided by the
+    distance between nodes. Elevation values in the ELEVATION column are used for gradient calculations.
+    When gradients are less than zero at a node, the smooth_flag parameter can be used to calculate gradient
+    over multiple nodes moving in the downstream direction until a positive gradient is found.
 
     TTools step 1 must be run before Step 3.
 
@@ -249,10 +256,16 @@ def step3(nodes_fc, searchCells, smooth_flag, z_raster, z_units,
             processing the z_raster is subdivided iteratively into smaller blocks and pulled into
             arrays for processing. Very large block sizes may use a lot of memory and result in
             an error.
-        overwrite_data (bool): True/False flag if existing data in nodes_fc can be overwritten.
+        overwrite_data (bool): True/False flag if existing data in nodes_fc can be overwritten. To force
+            an update for specific nodes, set ELEVATION or Z_NODE to NULL or -9999 (0 or -9999 for shapefiles).
+            When overwrite_data is False, missing values in either ELEVATION or Z_NODE will cause both to be
+            resampled and updated. To force a gradient update, set GRADIENT to NULL or -9999
+            (-9999 for shapefiles). Updates to elevation and gradient are independent of each other.
+            If only ELEVATION or Z_NODE have missing values, existing GRADIENT values will not be updated.
+            If only GRADIENT  values are missing, existing ELEVATION and Z_NODE values will not be updated.
 
     Outputs:
-        nodes_fc: New fields ELEVATION and GRADIENT are added into nodes_fc.
+        nodes_fc: New fields ELEVATION Z_NODE, and GRADIENT are added into nodes_fc.
     """
 
     # enable garbage collection

@@ -24,21 +24,37 @@ def read_polyline_geometry(polyline_fc, proj_polyline):
 
 
 def calc_channel_width(node_geom, bank_geom, aspect, line_dis, proj_nodes):
-    """Calculate the distance from a node to a bank along a
-    perpendicular transect."""
+    """Calculate the distance from a node to a channel bank 90 degrees perpendicular
+    to the stream aspect at each stream node. If there isn't a channel bank polyline 90 degrees perpendicular
+    to the stream aspect, the distance to the nearest edge at any aspect will be returned.
+
+    Parameters:
+        node_geom (arcpy.PointGeometry): Node geometry object
+        bank_geom (arcpy.Polyline): Bank geometry object
+        aspect (float): Aspect of the transect direction in degrees.
+        line_dis (float): Maximum search distance in spatial units.
+        proj_nodes (arcpy.SpatialReference): Coordinate Reference System of the node feature class.
+
+    Returns:
+        (float, bool) : A tuple with the first values being the distance from the node to the bank in spatial units.
+            The second value is a boolean indicating if there is a bank polyline 90 degrees perpendicular to the
+            stream aspect.
+    """
     pt1 = node_geom.pointFromAngleAndDistance(aspect, line_dis, "PLANAR")
     line = arcpy.Polyline(arcpy.Array([node_geom.centroid, pt1.centroid]), proj_nodes)
     pt2 = line.intersect(bank_geom, 1)
 
     if pt2.centroid:
         to_bank_distance = node_geom.distanceTo(pt2)
+        bank_intersect = True
     else:
         # No intersection = no bank 90 deg from aspect
         # Find the minimum distance to bank, regardless of the angle
         near_distance = bank_geom.queryPointAndDistance(node_geom.centroid)
         to_bank_distance = near_distance[2]
+        bank_intersect = False
 
-    return (to_bank_distance)
+    return (to_bank_distance, bank_intersect)
 
 
 def read_nodes_fc(nodes_fc, overwrite_data, addFields):
@@ -72,9 +88,9 @@ def read_nodes_fc(nodes_fc, overwrite_data, addFields):
 def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
     """TTools Step 2: Measure Channel Widths
 
-    This script will measure the channel width and distance to the right and left banks 90 degrees perpendicular
+    Step 2 will measure the channel width and distance to the right and left banks 90 degrees perpendicular
     to the stream aspect at each stream node. If there isn't a channel bank polyline 90 degrees perpendicular to the
-    stream aspect, the script will return the distance to the nearest edge. Output distances are in meters.
+    stream aspect, the distance to the nearest edge will be returned. Output distances are in meters.
 
     TTools step 1 must be run before Step 2.
 
@@ -83,6 +99,9 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
         rb_fc (str): The right bank feature class. The right bank is on the right looking downstream.
         lb_fc (str): The left bank feature class. The left bank is on the left looking downstream.
         overwrite_data (bool): True/False flag if existing data in nodes_fc can be overwritten.
+        When True, any existing step 2 values will be overwritten. When False, only nodes with missing
+        step 2 values  will be updated. To force an update for specific nodes, set CHANWIDTH to NULL or -9999.
+        CHANWIDTH, LEFT, and RIGHT will be recalculated for those nodes. For shapefiles, use 0 as a NULL.
 
     Outputs:
         nodes_fc: New fields listed below are added into nodes_fc.
@@ -165,18 +184,16 @@ def step2(nodes_fc, rb_fc, lb_fc, overwrite_data=True):
             if dir_rb > 360:
                 dir_rb = dir_rb - 360
 
-            lb_distance = calc_channel_width(node_geom, lb_geom, dir_lb,
+            lb_distance, lb_intersect = calc_channel_width(node_geom, lb_geom, dir_lb,
                                              out_dis, proj_nodes)
-            rb_distance = calc_channel_width(node_geom, rb_geom, dir_rb,
+            rb_distance, rb_intersect = calc_channel_width(node_geom, rb_geom, dir_rb,
                                              out_dis, proj_nodes)
 
-            if lb_distance is None:
+            if not lb_intersect:
                 warning(f"Warning: There is not a left bank polyline 90 degrees perpendicular to the aspect at Node ID {nodeID}.")
-                lb_distance = 0.0
 
-            if rb_distance is None:
+            if not rb_intersect:
                 warning(f"Warning: There is not a right bank polyline 90 degrees perpendicular to the aspect at Node ID {nodeID}.")
-                rb_distance = 0.0
 
             nodeDict[nodeID]["CHANWIDTH"] = (lb_distance + rb_distance) * con_to_m
             nodeDict[nodeID]["LEFT"] = lb_distance * con_to_m
