@@ -651,8 +651,14 @@ def step5(nodes_fc, method, transsample_count, transsample_distance,
 
                 # Update the node dict
                 for row in lc_point_list:
+                    val = row[11 + t]
+
+                    if type == "ELE":
+                        val = float(val)
+                        row[11 + t] = val
+
                     key = "{0}_{1}".format(type, row[10])
-                    nodeDict[row[5]][key] = row[11 + t]
+                    nodeDict[row[5]][key] = val
 
             # Write the landcover data to the TTools point feature class
             update_fc(nodeDict, nodes_fc, addFields, nodes_in_block)
